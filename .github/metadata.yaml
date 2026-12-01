@@ -1,0 +1,10 @@
+# .github/metadata.yaml
+# Triaged by AI-assisted bulk pass (2026-04-29).
+description: "YAML parsing and serialization for Swift."
+topics:
+  - compositions
+  - yaml
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: compositions
