@@ -71,7 +71,7 @@ extension YAML.Parse.Implementation {
         if isAtEnd || isMarker("-") || isMarker(".") {
             try appendEmpty(mark())
         } else {
-            try parseBlockNode(parent: -1, depth: 0, collections: collections)
+            try parse(.blockNode(parent: -1, depth: 0, collections: collections, compact: false))
         }
     }
 }
@@ -247,168 +247,344 @@ extension YAML.Parse.Implementation {
 }
 
 extension YAML.Parse.Implementation {
-    mutating func parseBlockNode(
-        parent: Int,
-        depth: Int,
-        collections: Bool,
-        compact: Bool = false
-    ) throws(YAML.Parse.Error) {
-        guard UInt(depth) <= limits.depth else { throw .depthLimit }
-        let tabbed = isTabbed
-        let index = output.count
-        let start = mark()
-        let line = cursor.line
-        let indent = cursor.column
-        var anchor: YAML.Serialization.Anchor?
-        if peek() == "&" {
-            advance()
-            let name = YAML.Serialization.Anchor(try parseName())
-            skipInline()
-            if isAtLineEnd {
-                try parseBlockContent(parent: parent, depth: depth + 1, compact: compact)
-                try apply(name, at: index, start: start)
-                return
-            }
-            anchor = name
-        }
-        switch peek() {
-        case "-" where isSeparator(at: 1):
-            guard collections, anchor == nil else { throw unexpected() }
-            guard !tabbed else { throw .tabIndentation(start) }
-            try parseBlockSequence(indent: indent, depth: depth)
-
-        case "|", ">":
-            try parseBlockScalar(parent: parent)
-            if let anchor { try apply(anchor, at: index, start: start) }
-
-        default:
-            floor = parent
-            try parseInlineContent(parent: parent, depth: depth)
-            if let anchor { try apply(anchor, at: index, start: start) }
-            skipInline()
-            guard peek() == ":" && isSeparator(at: 1) else { return }
-            guard collections, cursor.line == line else { throw unexpected() }
-            guard !tabbed else { throw .tabIndentation(start) }
-            try insert(
-                .mappingStart(anchor: nil, tag: .nonSpecific, style: .block, mark: start),
-                at: index
-            )
-            try parseBlockMapping(indent: indent, depth: depth)
-        }
+    /// A step of the block and flow grammar.
+    ///
+    /// A nested node is parsed from a stack of steps kept on the heap, not by recursion on the
+    /// call stack, so how deep the input may nest is bounded by `YAML.Limits.depth` alone and
+    /// not by the stack of the thread that parses.
+    enum Step {
+        case blockNode(parent: Int, depth: Int, collections: Bool, compact: Bool)
+        case blockNodeEnd(Block.Node)
+        case blockContent(parent: Int, depth: Int, compact: Bool)
+        case blockValue(indent: Int, depth: Int)
+        case blockSequence(indent: Int, depth: Int)
+        case blockEntry(indent: Int, depth: Int)
+        case blockEntryEnd(indent: Int, depth: Int)
+        case blockMapping(indent: Int, depth: Int)
+        case blockPair(indent: Int, depth: Int)
+        case blockPairEnd(indent: Int, depth: Int)
+        case blockKeyEnd(indent: Int, depth: Int, line: Int)
+        case anchor(YAML.Serialization.Anchor, index: Int, start: Lexer.Position)
+        case inline(parent: Int, depth: Int)
+        case inlineContent(parent: Int, depth: Int)
+        case flowNode(depth: Int)
+        case flowNodeEnd
+        case flowValue(depth: Int, closing: Character)
+        case flowSequence(depth: Int)
+        case flowItem(depth: Int)
+        case flowItemEnd(depth: Int, index: Int, start: Lexer.Position, line: Int)
+        case flowPairEnd(depth: Int)
+        case flowSequenceNext(depth: Int)
+        case flowMapping(depth: Int)
+        case flowEntry(depth: Int)
+        case flowEntryValue(depth: Int)
+        case flowMappingNext(depth: Int)
     }
 
-    private mutating func parseBlockContent(
-        parent: Int,
-        depth: Int,
-        compact: Bool
-    ) throws(YAML.Parse.Error) {
-        guard UInt(depth) <= limits.depth else { throw .depthLimit }
-        let end = mark()
-        try nextLine()
-        if isAtEnd || isBoundary || indentation < parent {
-            try appendEmpty(end)
-        } else if indentation > parent {
-            try parseBlockNode(parent: parent, depth: depth, collections: true, compact: compact)
-        } else if compact && peek() == "-" && isSeparator(at: 1) {
-            guard !isTabbed else { throw .tabIndentation(mark()) }
-            try parseBlockSequence(indent: parent, depth: depth)
-        } else {
-            try appendEmpty(end)
+    enum Block {
+        /// What a block node keeps while its inline content is parsed.
+        struct Node {
+            let parent: Int
+            let depth: Int
+            let collections: Bool
+            let anchor: YAML.Serialization.Anchor?
+            let index: Int
+            let start: Lexer.Position
+            let line: Int
+            let indent: Int
+            let tabbed: Bool
         }
-    }
-
-    private mutating func parseBlockMapping(
-        indent: Int,
-        depth: Int
-    ) throws(YAML.Parse.Error) {
-        guard UInt(depth + 1) <= limits.depth else { throw .depthLimit }
-        while true {
-            advance()
-            try parseBlockValue(indent: indent, depth: depth + 1)
-            try nextEntry()
-            guard !isAtEnd, cursor.column >= indent, !isBoundary else { break }
-            guard cursor.column == indent else { throw .invalidIndentation(mark()) }
-            let line = cursor.line
-            floor = indent
-            try parseInline(parent: indent, depth: depth + 1)
-            skipInline()
-            guard peek() == ":" && isSeparator(at: 1), cursor.line == line else {
-                throw unexpected()
-            }
-        }
-        try append(.mappingEnd(mark()))
-    }
-
-    private mutating func parseBlockValue(
-        indent: Int,
-        depth: Int
-    ) throws(YAML.Parse.Error) {
-        skipInline()
-        if isAtLineEnd {
-            try parseBlockContent(parent: indent, depth: depth, compact: true)
-        } else {
-            try parseBlockNode(parent: indent, depth: depth, collections: false, compact: true)
-        }
-    }
-
-    private mutating func parseBlockSequence(
-        indent: Int,
-        depth: Int
-    ) throws(YAML.Parse.Error) {
-        try append(
-            .sequenceStart(anchor: nil, tag: .nonSpecific, style: .block, mark: mark())
-        )
-        while true {
-            advance()
-            skipInline()
-            if isAtLineEnd {
-                try parseBlockContent(parent: indent, depth: depth + 1, compact: false)
-            } else {
-                try parseBlockNode(parent: indent, depth: depth + 1, collections: true)
-            }
-            try nextEntry()
-            guard !isAtEnd, cursor.column >= indent else { break }
-            guard cursor.column == indent else { throw .invalidIndentation(mark()) }
-            guard peek() == "-" && isSeparator(at: 1) else { break }
-        }
-        try append(.sequenceEnd(mark()))
     }
 }
 
 extension YAML.Parse.Implementation {
-    mutating func parseInline(parent: Int, depth: Int) throws(YAML.Parse.Error) {
-        guard UInt(depth) <= limits.depth else { throw .depthLimit }
-        guard peek() == "&" else {
-            try parseInlineContent(parent: parent, depth: depth)
-            return
+    mutating func parse(_ first: Step) throws(YAML.Parse.Error) {
+        var steps: [Step] = [first]
+        while let step = steps.popLast() {
+            try perform(step, steps: &steps)
         }
-        let index = output.count
-        let start = mark()
-        advance()
-        let anchor = YAML.Serialization.Anchor(try parseName())
-        if flow > 0 {
-            try skipFlow()
-        } else {
+    }
+
+    private mutating func perform(_ step: Step, steps: inout [Step]) throws(YAML.Parse.Error) {
+        switch step {
+        case .blockNode(let parent, let depth, let collections, let compact):
+            guard UInt(depth) <= limits.depth else { throw .depthLimit }
+            let tabbed = isTabbed
+            let index = output.count
+            let start = mark()
+            let line = cursor.line
+            let indent = cursor.column
+            var anchor: YAML.Serialization.Anchor?
+            if peek() == "&" {
+                advance()
+                let name = YAML.Serialization.Anchor(try parseName())
+                skipInline()
+                if isAtLineEnd {
+                    steps.append(.anchor(name, index: index, start: start))
+                    steps.append(.blockContent(parent: parent, depth: depth + 1, compact: compact))
+                    return
+                }
+                anchor = name
+            }
+            switch peek() {
+            case "-" where isSeparator(at: 1):
+                guard collections, anchor == nil else { throw unexpected() }
+                guard !tabbed else { throw .tabIndentation(start) }
+                steps.append(.blockSequence(indent: indent, depth: depth))
+
+            case "|", ">":
+                try parseBlockScalar(parent: parent)
+                if let anchor { try apply(anchor, at: index, start: start) }
+
+            default:
+                floor = parent
+                steps.append(
+                    .blockNodeEnd(
+                        .init(
+                            parent: parent,
+                            depth: depth,
+                            collections: collections,
+                            anchor: anchor,
+                            index: index,
+                            start: start,
+                            line: line,
+                            indent: indent,
+                            tabbed: tabbed
+                        )
+                    )
+                )
+                steps.append(.inlineContent(parent: parent, depth: depth))
+            }
+
+        case .blockNodeEnd(let node):
+            if let anchor = node.anchor { try apply(anchor, at: node.index, start: node.start) }
             skipInline()
-        }
-        try parseInlineContent(parent: parent, depth: depth)
-        try apply(anchor, at: index, start: start)
-    }
+            guard peek() == ":" && isSeparator(at: 1) else { return }
+            guard node.collections, cursor.line == node.line else { throw unexpected() }
+            guard !node.tabbed else { throw .tabIndentation(node.start) }
+            try insert(
+                .mappingStart(anchor: nil, tag: .nonSpecific, style: .block, mark: node.start),
+                at: node.index
+            )
+            steps.append(.blockMapping(indent: node.indent, depth: node.depth))
 
-    mutating func parseInlineContent(parent: Int, depth: Int) throws(YAML.Parse.Error) {
-        guard let character = peek() else { throw .unexpectedEnd(mark()) }
-        switch character {
-        case "[": try parseFlowSequence(depth: depth)
-        case "{": try parseFlowMapping(depth: depth)
-        case "\"", "'": try parseQuoted()
-        case "*": try parseAlias()
-        case "!": throw .unsupported(.tag, mark())
-        case ":" where isPlainEnd(at: 1): try appendEmpty(mark())
-        case "&", ",", "]", "}", "#", "%", "@", "`", "|", ">": throw unexpected()
-        default: try parsePlain(parent: parent)
+        case .blockContent(let parent, let depth, let compact):
+            guard UInt(depth) <= limits.depth else { throw .depthLimit }
+            let end = mark()
+            try nextLine()
+            if isAtEnd || isBoundary || indentation < parent {
+                try appendEmpty(end)
+            } else if indentation > parent {
+                steps.append(.blockNode(parent: parent, depth: depth, collections: true, compact: compact))
+            } else if compact && peek() == "-" && isSeparator(at: 1) {
+                guard !isTabbed else { throw .tabIndentation(mark()) }
+                steps.append(.blockSequence(indent: parent, depth: depth))
+            } else {
+                try appendEmpty(end)
+            }
+
+        case .blockValue(let indent, let depth):
+            skipInline()
+            if isAtLineEnd {
+                steps.append(.blockContent(parent: indent, depth: depth, compact: true))
+            } else {
+                steps.append(.blockNode(parent: indent, depth: depth, collections: false, compact: true))
+            }
+
+        case .blockSequence(let indent, let depth):
+            try append(
+                .sequenceStart(anchor: nil, tag: .nonSpecific, style: .block, mark: mark())
+            )
+            steps.append(.blockEntry(indent: indent, depth: depth))
+
+        case .blockEntry(let indent, let depth):
+            advance()
+            skipInline()
+            steps.append(.blockEntryEnd(indent: indent, depth: depth))
+            if isAtLineEnd {
+                steps.append(.blockContent(parent: indent, depth: depth + 1, compact: false))
+            } else {
+                steps.append(.blockNode(parent: indent, depth: depth + 1, collections: true, compact: false))
+            }
+
+        case .blockEntryEnd(let indent, let depth):
+            try nextEntry()
+            guard !isAtEnd, cursor.column >= indent else {
+                try append(.sequenceEnd(mark()))
+                return
+            }
+            guard cursor.column == indent else { throw .invalidIndentation(mark()) }
+            guard peek() == "-" && isSeparator(at: 1) else {
+                try append(.sequenceEnd(mark()))
+                return
+            }
+            steps.append(.blockEntry(indent: indent, depth: depth))
+
+        case .blockMapping(let indent, let depth):
+            guard UInt(depth + 1) <= limits.depth else { throw .depthLimit }
+            steps.append(.blockPair(indent: indent, depth: depth))
+
+        case .blockPair(let indent, let depth):
+            advance()
+            steps.append(.blockPairEnd(indent: indent, depth: depth))
+            steps.append(.blockValue(indent: indent, depth: depth + 1))
+
+        case .blockPairEnd(let indent, let depth):
+            try nextEntry()
+            guard !isAtEnd, cursor.column >= indent, !isBoundary else {
+                try append(.mappingEnd(mark()))
+                return
+            }
+            guard cursor.column == indent else { throw .invalidIndentation(mark()) }
+            floor = indent
+            steps.append(.blockKeyEnd(indent: indent, depth: depth, line: cursor.line))
+            steps.append(.inline(parent: indent, depth: depth + 1))
+
+        case .blockKeyEnd(let indent, let depth, let line):
+            skipInline()
+            guard peek() == ":" && isSeparator(at: 1), cursor.line == line else {
+                throw unexpected()
+            }
+            steps.append(.blockPair(indent: indent, depth: depth))
+
+        case .anchor(let anchor, let index, let start):
+            try apply(anchor, at: index, start: start)
+
+        case .inline(let parent, let depth):
+            guard UInt(depth) <= limits.depth else { throw .depthLimit }
+            guard peek() == "&" else {
+                steps.append(.inlineContent(parent: parent, depth: depth))
+                return
+            }
+            let index = output.count
+            let start = mark()
+            advance()
+            let anchor = YAML.Serialization.Anchor(try parseName())
+            if flow > 0 {
+                try skipFlow()
+            } else {
+                skipInline()
+            }
+            steps.append(.anchor(anchor, index: index, start: start))
+            steps.append(.inlineContent(parent: parent, depth: depth))
+
+        case .inlineContent(let parent, let depth):
+            guard let character = peek() else { throw .unexpectedEnd(mark()) }
+            switch character {
+            case "[": steps.append(.flowSequence(depth: depth))
+            case "{": steps.append(.flowMapping(depth: depth))
+            case "\"", "'": try parseQuoted()
+            case "*": try parseAlias()
+            case "!": throw .unsupported(.tag, mark())
+            case ":" where isPlainEnd(at: 1): try appendEmpty(mark())
+            case "&", ",", "]", "}", "#", "%", "@", "`", "|", ">": throw unexpected()
+            default: try parsePlain(parent: parent)
+            }
+
+        case .flowNode(let depth):
+            try skipFlow()
+            steps.append(.flowNodeEnd)
+            steps.append(.inline(parent: floor, depth: depth))
+
+        case .flowNodeEnd:
+            try skipFlow()
+
+        case .flowValue(let depth, let closing):
+            guard consume(":") else {
+                try appendEmpty(mark())
+                return
+            }
+            try skipFlow()
+            if peek() == "," || peek() == closing {
+                try appendEmpty(mark())
+            } else {
+                steps.append(.flowNode(depth: depth))
+            }
+
+        case .flowSequence(let depth):
+            try append(
+                .sequenceStart(anchor: nil, tag: .nonSpecific, style: .flow, mark: mark())
+            )
+            advance()
+            flow += 1
+            steps.append(.flowItem(depth: depth))
+
+        case .flowItem(let depth):
+            try skipFlow()
+            if consume("]") {
+                flow -= 1
+                try append(.sequenceEnd(mark()))
+                return
+            }
+            let index = output.count
+            let start = mark()
+            try skipFlow()
+            steps.append(.flowItemEnd(depth: depth, index: index, start: start, line: cursor.line))
+            steps.append(.inline(parent: floor, depth: depth + 1))
+
+        case .flowItemEnd(let depth, let index, let start, let line):
+            skipInline()
+            if peek() == ":" && cursor.line == line {
+                try insert(
+                    .mappingStart(anchor: nil, tag: .nonSpecific, style: .flow, mark: start),
+                    at: index
+                )
+                steps.append(.flowPairEnd(depth: depth))
+                steps.append(.flowValue(depth: depth + 2, closing: "]"))
+            } else {
+                steps.append(.flowSequenceNext(depth: depth))
+            }
+
+        case .flowPairEnd(let depth):
+            try append(.mappingEnd(mark()))
+            steps.append(.flowSequenceNext(depth: depth))
+
+        case .flowSequenceNext(let depth):
+            try skipFlow()
+            if consume("]") {
+                flow -= 1
+                try append(.sequenceEnd(mark()))
+                return
+            }
+            guard consume(",") else { throw unexpected() }
+            steps.append(.flowItem(depth: depth))
+
+        case .flowMapping(let depth):
+            try append(
+                .mappingStart(anchor: nil, tag: .nonSpecific, style: .flow, mark: mark())
+            )
+            advance()
+            flow += 1
+            steps.append(.flowEntry(depth: depth))
+
+        case .flowEntry(let depth):
+            try skipFlow()
+            if consume("}") {
+                flow -= 1
+                try append(.mappingEnd(mark()))
+                return
+            }
+            steps.append(.flowEntryValue(depth: depth))
+            steps.append(.flowNode(depth: depth + 1))
+
+        case .flowEntryValue(let depth):
+            steps.append(.flowMappingNext(depth: depth))
+            steps.append(.flowValue(depth: depth + 1, closing: "}"))
+
+        case .flowMappingNext(let depth):
+            try skipFlow()
+            if consume("}") {
+                flow -= 1
+                try append(.mappingEnd(mark()))
+                return
+            }
+            guard consume(",") else { throw unexpected() }
+            steps.append(.flowEntry(depth: depth))
         }
     }
+}
 
+extension YAML.Parse.Implementation {
     mutating func parseName() throws(YAML.Parse.Error) -> String {
         var name = ""
         while let character = peek(), !isSeparator(at: 0), !Self.isFlowIndicator(character) {
@@ -424,78 +600,6 @@ extension YAML.Parse.Implementation {
         advance()
         let name = try parseName()
         try append(.alias(.init(name), start))
-    }
-
-    private mutating func parseFlowNode(depth: Int) throws(YAML.Parse.Error) {
-        try skipFlow()
-        try parseInline(parent: floor, depth: depth)
-        try skipFlow()
-    }
-
-    private mutating func parseFlowValue(
-        depth: Int,
-        closing: Character
-    ) throws(YAML.Parse.Error) {
-        guard consume(":") else {
-            try appendEmpty(mark())
-            return
-        }
-        try skipFlow()
-        if peek() == "," || peek() == closing {
-            try appendEmpty(mark())
-        } else {
-            try parseFlowNode(depth: depth)
-        }
-    }
-
-    private mutating func parseFlowSequence(depth: Int) throws(YAML.Parse.Error) {
-        try append(
-            .sequenceStart(anchor: nil, tag: .nonSpecific, style: .flow, mark: mark())
-        )
-        advance()
-        flow += 1
-        while true {
-            try skipFlow()
-            if consume("]") { break }
-            let index = output.count
-            let start = mark()
-            try skipFlow()
-            let line = cursor.line
-            try parseInline(parent: floor, depth: depth + 1)
-            skipInline()
-            if peek() == ":" && cursor.line == line {
-                try insert(
-                    .mappingStart(anchor: nil, tag: .nonSpecific, style: .flow, mark: start),
-                    at: index
-                )
-                try parseFlowValue(depth: depth + 2, closing: "]")
-                try append(.mappingEnd(mark()))
-            }
-            try skipFlow()
-            if consume("]") { break }
-            guard consume(",") else { throw unexpected() }
-        }
-        flow -= 1
-        try append(.sequenceEnd(mark()))
-    }
-
-    private mutating func parseFlowMapping(depth: Int) throws(YAML.Parse.Error) {
-        try append(
-            .mappingStart(anchor: nil, tag: .nonSpecific, style: .flow, mark: mark())
-        )
-        advance()
-        flow += 1
-        while true {
-            try skipFlow()
-            if consume("}") { break }
-            try parseFlowNode(depth: depth + 1)
-            try parseFlowValue(depth: depth + 1, closing: "}")
-            try skipFlow()
-            if consume("}") { break }
-            guard consume(",") else { throw unexpected() }
-        }
-        flow -= 1
-        try append(.mappingEnd(mark()))
     }
 }
 
