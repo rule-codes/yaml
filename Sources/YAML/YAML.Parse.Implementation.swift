@@ -2,7 +2,7 @@ private import Cardinal
 internal import Lexer
 private import Ordinal
 private import Text
-internal import YAML_Standard
+internal import YAML_Org_YAML
 
 extension YAML.Parse {
     struct Implementation {

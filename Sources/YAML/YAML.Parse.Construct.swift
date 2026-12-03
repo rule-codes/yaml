@@ -1,4 +1,4 @@
-public import YAML_Standard
+public import YAML_Org_YAML
 
 extension YAML.Parse {
     /// A construct of YAML 1.2.2 that `YAML.Parse` recognises and refuses.

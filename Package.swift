@@ -23,7 +23,7 @@ let package = Package(
             url: "https://github.com/rule-codes/lexer",
             branch: "main"
         ),
-        .package(url: "https://github.com/rule-codes/yaml-standard", branch: "main"),
+        .package(url: "https://github.com/rule-codes/yaml-org-yaml", branch: "main"),
         .package(url: "https://github.com/rule-codes/text", branch: "main"),
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
@@ -34,7 +34,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lexer", package: "lexer"),
-                .product(name: "YAML Standard", package: "yaml-standard"),
+                .product(name: "YAML Org YAML", package: "yaml-org-yaml"),
                 .product(name: "Text", package: "text"),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Cardinal", package: "cardinal"),
@@ -48,7 +48,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lexer", package: "lexer"),
                 .product(name: "Text", package: "text"),
-                .product(name: "YAML Standard", package: "yaml-standard"),
+                .product(name: "YAML Org YAML", package: "yaml-org-yaml"),
             ],
             path: "Tests/YAML Tests"
         ),

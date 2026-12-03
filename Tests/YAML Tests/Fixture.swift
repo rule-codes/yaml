@@ -1,7 +1,7 @@
 import Lexer
 import Text
 import YAML
-import YAML_Standard
+import YAML_Org_YAML
 
 enum Fixture {}
 

@@ -2,7 +2,7 @@ public import Byte
 private import Lexer
 private import Ordinal
 private import Text
-public import YAML_Standard
+public import YAML_Org_YAML
 
 extension YAML {
     public enum Parse {}

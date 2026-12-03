@@ -1,6 +1,6 @@
 import Testing
 import YAML
-import YAML_Standard
+import YAML_Org_YAML
 
 extension `YAML.Parse Tests`.Test.`Edge Case` {
     @Test func `empty input and input of only comments hold no document`() throws {

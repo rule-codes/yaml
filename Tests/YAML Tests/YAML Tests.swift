@@ -1,7 +1,7 @@
 import Byte
 import Testing
 import YAML
-import YAML_Standard
+import YAML_Org_YAML
 
 enum `YAML Tests` {}
 
