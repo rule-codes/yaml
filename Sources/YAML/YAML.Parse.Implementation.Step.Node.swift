@@ -1,5 +1,5 @@
 internal import Lexer
-internal import YAML_Org_YAML
+internal import YAML_YAML
 
 extension YAML.Parse.Implementation.Step {
     /// What a block node keeps while its inline content is parsed.

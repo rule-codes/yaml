@@ -1,4 +1,4 @@
-internal import YAML_Org_YAML
+internal import YAML_YAML
 
 extension YAML.Parse.Implementation {
     struct Cursor {

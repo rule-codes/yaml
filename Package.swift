@@ -34,7 +34,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lexer", package: "lexer"),
-                .product(name: "YAML Org YAML", package: "yaml-org-yaml"),
+                .product(name: "YAML YAML", package: "yaml-org-yaml"),
                 .product(name: "Text", package: "text"),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Cardinal", package: "cardinal"),
@@ -48,7 +48,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lexer", package: "lexer"),
                 .product(name: "Text", package: "text"),
-                .product(name: "YAML Org YAML", package: "yaml-org-yaml"),
+                .product(name: "YAML YAML", package: "yaml-org-yaml"),
             ],
             path: "Tests/YAML Tests"
         ),

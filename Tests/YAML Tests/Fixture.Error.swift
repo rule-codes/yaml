@@ -1,5 +1,5 @@
 import YAML
-import YAML_Org_YAML
+import YAML_YAML
 
 extension Fixture {
     enum Error: Swift::Error, Equatable {

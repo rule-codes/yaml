@@ -1,6 +1,6 @@
 import Testing
 import YAML
-import YAML_Org_YAML
+import YAML_YAML
 
 extension `YAML.Parse Tests`.Test.Integration {
     @Test func `organization metadata file composes`() throws {

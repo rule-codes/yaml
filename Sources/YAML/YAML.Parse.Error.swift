@@ -1,5 +1,5 @@
 public import Lexer
-public import YAML_Org_YAML
+public import YAML_YAML
 
 extension YAML.Parse {
     @frozen

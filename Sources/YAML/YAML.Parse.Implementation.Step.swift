@@ -1,5 +1,5 @@
 internal import Lexer
-internal import YAML_Org_YAML
+internal import YAML_YAML
 
 extension YAML.Parse.Implementation {
     /// A step of the block and flow grammar.
