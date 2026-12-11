@@ -2,11 +2,6 @@ internal import Lexer
 internal import YAML_YAML
 
 extension YAML.Parse.Implementation {
-    /// A step of the block and flow grammar.
-    ///
-    /// A nested node is parsed from a stack of steps kept on the heap, not by recursion on the
-    /// call stack, so how deep the input may nest is bounded by `YAML.Limits.depth` alone and
-    /// not by the stack of the thread that parses.
     enum Step {
         case blockNode(parent: Int, depth: Int, collections: Bool, compact: Bool)
         case blockNodeEnd(Node)

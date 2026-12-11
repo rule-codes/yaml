@@ -1,7 +1,7 @@
 public import YAML_YAML
 
 extension YAML {
-    public enum Compose {}
+    @frozen public enum Compose {}
 }
 
 extension YAML.Compose {
