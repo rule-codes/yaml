@@ -1,7 +1,7 @@
 public import YAML_YAML
 
 extension YAML.Compose {
-    @frozen
+    // UNFROZEN: a schema gains its own tag resolution rules beside its identifier.
     public struct Schema: Sendable, Equatable {
         public let identifier: YAML.Schema.Identifier
 

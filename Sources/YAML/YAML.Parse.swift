@@ -5,7 +5,7 @@ private import Text
 public import YAML_YAML
 
 extension YAML {
-    @frozen public enum Parse {}
+    public enum Parse {}
 }
 
 extension YAML.Parse {

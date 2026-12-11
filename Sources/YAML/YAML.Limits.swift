@@ -1,7 +1,7 @@
 public import YAML_YAML
 
 extension YAML {
-    @frozen
+    // UNFROZEN: a set of limits that grows with each resource the parser bounds.
     public struct Limits: Sendable, Equatable {
 
         // swift-linter:disable:next compound identifier

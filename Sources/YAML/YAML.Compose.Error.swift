@@ -1,7 +1,7 @@
 public import YAML_YAML
 
 extension YAML.Compose {
-    @frozen
+    // UNFROZEN: a list of failures that grows with the checks composition makes.
     public enum Error: Swift::Error, Sendable, Equatable {
         case invalidEvent
         case empty

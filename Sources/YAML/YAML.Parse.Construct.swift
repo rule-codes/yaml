@@ -1,7 +1,7 @@
 public import YAML_YAML
 
 extension YAML.Parse {
-    @frozen
+    // UNFROZEN: the constructs the parser does not yet support change as it grows.
     public enum Construct: Sendable, Equatable {
         case directive
         case tag
