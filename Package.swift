@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "yaml-org-yaml",
+    name: "yaml",
     platforms: [
         .macOS(.v27),
         .iOS(.v27),

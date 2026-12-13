@@ -1,4 +1,4 @@
-# yaml-org-yaml
+# yaml
 
 Use this package to read YAML 1.2.2 text or UTF-8 bytes without Foundation, or to target the information models of the specification at yaml.org. Start from `YAML.Parse.events` to get the event stream of `YAML.Serialization.Stream`, then pass it to `YAML.Compose.graph(from:schema:limits:)` to get the node graph of `YAML.Representation.Graph`. To build a graph by hand, use `YAML.Representation.Graph.Builder`. It reads a document in block or flow style, and refuses what it does not read instead of guessing. It does not write YAML text.
 
