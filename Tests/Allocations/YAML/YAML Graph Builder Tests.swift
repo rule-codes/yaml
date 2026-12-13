@@ -1,7 +1,7 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     import Benchmark
     import Testing
-    import YAML_YAML
+    import YAML
 
     extension Allocations {
         @Test

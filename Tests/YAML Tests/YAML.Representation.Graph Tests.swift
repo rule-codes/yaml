@@ -1,5 +1,5 @@
 import Testing
-import YAML_YAML
+import YAML
 
 enum `YAML.Representation.Graph Tests` {}
 
