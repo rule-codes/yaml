@@ -85,12 +85,7 @@ extension YAML.Representation.Graph {
         case (.mapping(let a), .mapping(let b)):
             result =
                 a.count == b.count
-                && a.allSatisfy { x in
-                    b.contains { y in
-                        equal(x.key, y.key, in: nodes, assuming: &assumed)
-                            && equal(x.value, y.value, in: nodes, assuming: &assumed)
-                    }
-                }
+                && matches(a, b, in: nodes, assuming: &assumed)
 
         default:
             result = false
@@ -99,6 +94,55 @@ extension YAML.Representation.Graph {
             assumed.removeSubrange(mark...)
         }
         return result
+    }
+
+    private struct Signature: Hashable {
+        let tag: YAML.Tag
+        let shape: Int
+        let text: String
+        let count: Int
+    }
+
+    private static func signature(
+        _ identifier: YAML.Representation.Node.Identifier,
+        in nodes: [YAML.Representation.Node]
+    ) -> Signature? {
+        guard let node = identifier.value(in: nodes) else { return nil }
+        switch node.kind {
+        case .scalar(let text): return Signature(tag: node.tag, shape: 0, text: text, count: 0)
+        case .sequence(let items): return Signature(tag: node.tag, shape: 1, text: "", count: items.count)
+        case .mapping(let entries): return Signature(tag: node.tag, shape: 2, text: "", count: entries.count)
+        }
+    }
+
+    private static func matches(
+        _ a: [YAML.Representation.Mapping.Entry],
+        _ b: [YAML.Representation.Mapping.Entry],
+        in nodes: [YAML.Representation.Node],
+        assuming assumed: inout [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)]
+    ) -> Bool {
+        var buckets: [Signature: [YAML.Representation.Mapping.Entry]] = [:]
+        for entry in b {
+            if let key = signature(entry.key, in: nodes) {
+                buckets[key, default: []].append(entry)
+            }
+        }
+        for x in a {
+            guard let key = signature(x.key, in: nodes), let candidates = buckets[key] else {
+                return false
+            }
+            var found = false
+            for y in candidates {
+                if equal(x.key, y.key, in: nodes, assuming: &assumed)
+                    && equal(x.value, y.value, in: nodes, assuming: &assumed)
+                {
+                    found = true
+                    break
+                }
+            }
+            if !found { return false }
+        }
+        return true
     }
 }
 
