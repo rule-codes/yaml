@@ -34,3 +34,5 @@ extension YAML.Representation.Node.Identifier {
         return true
     }
 }
+
+extension YAML.Representation.Node: Swift.Hashable {}

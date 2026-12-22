@@ -44,3 +44,6 @@ extension YAML.Representation.Graph.Builder {
         return try YAML.Representation.Graph(root: root, nodes: complete)
     }
 }
+
+extension YAML.Representation.Graph.Builder: Swift.Equatable {}
+extension YAML.Representation.Graph.Builder: Swift.Hashable {}

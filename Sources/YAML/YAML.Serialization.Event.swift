@@ -35,3 +35,5 @@ extension YAML.Serialization {
         case alias(Anchor, Lexer.Position)
     }
 }
+
+extension YAML.Serialization.Event: Swift.Hashable {}

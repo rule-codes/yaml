@@ -143,6 +143,40 @@ extension `YAML.Representation.Graph Boundary Tests` {
         }
 
         @Test
+        func `a mapping with two equal mapping keys in another order is refused`() throws {
+            var builder = YAML.Representation.Graph.Builder()
+            let root = builder.reserve()
+            let a = builder.reserve()
+            let b = builder.reserve()
+            let x = builder.reserve()
+            let y = builder.reserve()
+            let otherX = builder.reserve()
+            let otherY = builder.reserve()
+            try builder.define(x, as: Self.scalar("x"))
+            try builder.define(y, as: Self.scalar("y"))
+            try builder.define(otherX, as: Self.scalar("x"))
+            try builder.define(otherY, as: Self.scalar("y"))
+            try builder.define(
+                a,
+                as: .init(tag: .mapping, kind: .mapping([.init(key: x, value: y), .init(key: y, value: x)]))
+            )
+            try builder.define(
+                b,
+                as: .init(
+                    tag: .mapping,
+                    kind: .mapping([.init(key: otherY, value: otherX), .init(key: otherX, value: otherY)])
+                )
+            )
+            try builder.define(
+                root,
+                as: .init(tag: .mapping, kind: .mapping([.init(key: a, value: x), .init(key: b, value: x)]))
+            )
+            #expect(throws: YAML.Representation.Graph.Error.duplicateKey(b)) {
+                _ = try builder.finalize(root: root)
+            }
+        }
+
+        @Test
         func `keys with equal text but different tags are distinct`() throws {
             var builder = YAML.Representation.Graph.Builder()
             let root = builder.reserve()

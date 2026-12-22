@@ -162,7 +162,7 @@ extension YAML.Compose.Implementation {
 
         default: break
         }
-        var rest = Array(content.utf8)[...]
+        var rest = ArraySlice(content.utf8)
         if rest.first == UInt8(ascii: "-") { rest = rest.dropFirst() }
         guard let first = rest.first, Self.isDigit(first) else { return (.string, content) }
         if first == UInt8(ascii: "0") {
@@ -210,7 +210,7 @@ extension YAML.Compose.Implementation {
         ) {
             return (.integer, String(integer))
         }
-        var rest = Array(content.utf8)[...]
+        var rest = ArraySlice(content.utf8)
         if rest.first == UInt8(ascii: "-") || rest.first == UInt8(ascii: "+") {
             rest = rest.dropFirst()
         }

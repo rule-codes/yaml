@@ -3,7 +3,7 @@ public import Tagged
 
 extension YAML.Representation.Mapping {
     @frozen
-    public struct Entry: Sendable, Equatable {
+    public struct Entry: Equatable {
         public let key: YAML.Representation.Node.Identifier
         public let value: YAML.Representation.Node.Identifier
 
@@ -16,3 +16,5 @@ extension YAML.Representation.Mapping {
         }
     }
 }
+
+extension YAML.Representation.Mapping.Entry: Swift.Hashable {}

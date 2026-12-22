@@ -2,7 +2,7 @@ public import Lexer
 
 extension YAML.Parse {
     // UNFROZEN: a list of failures that grows with the checks the parser makes.
-    public enum Error: Swift::Error, Sendable, Equatable {
+    public enum Error: Swift::Error, Equatable {
         case inputLimit
         case eventLimit
         case depthLimit
@@ -16,3 +16,5 @@ extension YAML.Parse {
         case unsupported(YAML.Parse.Construct, Lexer.Position)
     }
 }
+
+extension YAML.Parse.Error: Swift.Hashable {}

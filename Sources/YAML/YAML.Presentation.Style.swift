@@ -1,6 +1,6 @@
 extension YAML.Presentation {
     @frozen
-    public enum Style: Sendable, Equatable, Hashable {
+    public enum Style: Equatable, Hashable {
         case plain
         case singleQuoted
         case doubleQuoted

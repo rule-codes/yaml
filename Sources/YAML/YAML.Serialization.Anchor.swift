@@ -1,6 +1,6 @@
 extension YAML.Serialization {
     @frozen
-    public struct Anchor: Sendable, Equatable, Hashable {
+    public struct Anchor: Equatable, Hashable {
         public let name: String
 
         public init(_ name: String) {

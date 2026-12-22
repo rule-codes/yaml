@@ -14,3 +14,5 @@ extension YAML.Compose.Schema {
     public static let json = Self(.json)
     public static let core = Self(.core)
 }
+
+extension YAML.Compose.Schema: Swift.Hashable {}

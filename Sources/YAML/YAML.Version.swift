@@ -1,14 +1,8 @@
 extension YAML {
     @frozen
-    public struct Version: Sendable, Equatable, Hashable {
+    public struct Version: Equatable, Hashable {
         public let major: UInt
         public let minor: UInt
-
-        public init(major: UInt, minor: UInt) {
-            self.major = major
-            self.minor = minor
-        }
-
     }
 }
 

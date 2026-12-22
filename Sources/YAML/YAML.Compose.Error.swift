@@ -1,6 +1,6 @@
 extension YAML.Compose {
     // UNFROZEN: a list of failures that grows with the checks composition makes.
-    public enum Error: Swift::Error, Sendable, Equatable {
+    public enum Error: Swift::Error, Equatable {
         case invalidEvent
         case empty
         case undefinedAnchor(YAML.Serialization.Anchor)
@@ -10,3 +10,5 @@ extension YAML.Compose {
         case graph(YAML.Representation.Graph.Error)
     }
 }
+
+extension YAML.Compose.Error: Swift.Hashable {}

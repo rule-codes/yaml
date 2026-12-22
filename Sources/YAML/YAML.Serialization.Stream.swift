@@ -8,3 +8,5 @@ extension YAML.Serialization {
         }
     }
 }
+
+extension YAML.Serialization.Stream: Swift.Hashable {}

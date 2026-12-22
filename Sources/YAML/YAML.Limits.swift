@@ -35,3 +35,5 @@ extension YAML {
 extension YAML.Limits {
     public static let `default` = Self()
 }
+
+extension YAML.Limits: Swift.Hashable {}
