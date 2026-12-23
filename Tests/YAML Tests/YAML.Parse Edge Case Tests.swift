@@ -59,13 +59,6 @@ extension `YAML.Parse Tests`.Test.`Edge Case` {
         #expect(Fixture.refusal("- {a: b,\nc: d}\n") == "invalidIndentation 2:1")
     }
 
-    @Test func `tags, directives and complex keys throw unsupported with their position`() {
-        #expect(Fixture.refusal("a: !!str b\n") == "unsupported(tag) 1:4")
-        #expect(Fixture.refusal("? a\n: b\n") == "unsupported(key) 1:1")
-        #expect(Fixture.refusal("[? a]") == "unsupported(key) 1:2")
-        #expect(Fixture.refusal("%YAML 1.2\n---\na\n") == "unsupported(directive) 1:1")
-    }
-
     @Test func `unknown escape throws at the escaped character`() {
         #expect(Fixture.refusal(#""a\qb""#) == "unexpectedCharacter(q) 1:4")
     }

@@ -70,7 +70,7 @@ extension `YAML.Parse Tests`.Test.Integration {
 
     @Test func `depth limit bounds input that only opens nodes`() {
         #expect(Fixture.failure(String(repeating: "- ", count: 100_000)) == .depthLimit)
-        #expect(Fixture.failure(String(repeating: "&a\n", count: 100_000)) == .depthLimit)
+        #expect(Fixture.failure(String(repeating: "? ", count: 100_000)) == .depthLimit)
         let nested = (0..<200).map { String(repeating: " ", count: $0) + "a:\n" }.joined()
         #expect(Fixture.failure(nested) == .depthLimit)
         #expect(Fixture.failure(String(repeating: "[", count: 100_000)) == .depthLimit)

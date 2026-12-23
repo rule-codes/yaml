@@ -7,31 +7,34 @@ extension YAML.Compose {
         private var aliases = 0
         private var anchors: [YAML.Serialization.Anchor: YAML.Representation.Node.Identifier] = [:]
         private var builder = YAML.Representation.Graph.Builder()
-        private var builderCount: Int
+        private var count: Int
 
         init(events: [YAML.Serialization.Event], schema: Schema, limits: YAML.Limits) {
             self.events = events
             self.schema = schema
             self.limits = limits
-            builderCount = 0
+            count = 0
         }
     }
 }
 
 extension YAML.Compose.Implementation {
-    mutating func compose() throws(YAML.Compose.Error) -> YAML.Representation.Graph {
+    mutating func compose() throws(YAML.Compose.Error) -> [YAML.Representation.Graph] {
         guard consumeStreamStart() else { throw .invalidEvent }
-        guard !consumeStreamEnd() else { throw .empty }
-        guard consumeDocumentStart() else { throw .invalidEvent }
-        let root = try composeNode()
-        guard consumeDocumentEnd(), consumeStreamEnd(), position == events.count else {
-            throw .invalidEvent
+        var graphs: [YAML.Representation.Graph] = []
+        while consumeDocumentStart() {
+            anchors.removeAll()
+            builder = YAML.Representation.Graph.Builder()
+            let root = try composeNode()
+            guard consumeDocumentEnd() else { throw .invalidEvent }
+            do throws(YAML.Representation.Graph.Error) {
+                graphs.append(try builder.finalize(root: root))
+            } catch let error {
+                throw .graph(error)
+            }
         }
-        do throws(YAML.Representation.Graph.Error) {
-            return try builder.finalize(root: root)
-        } catch let error {
-            throw .graph(error)
-        }
+        guard consumeStreamEnd(), position == events.count else { throw .invalidEvent }
+        return graphs
     }
 
     private mutating func composeNode() throws(YAML.Compose.Error)
@@ -113,13 +116,10 @@ extension YAML.Compose.Implementation {
     private mutating func reserve(
         anchor: YAML.Serialization.Anchor?
     ) throws(YAML.Compose.Error) -> YAML.Representation.Node.Identifier {
-        guard UInt(builderCount) < limits.nodes else { throw .nodeLimit }
+        guard UInt(count) < limits.nodes else { throw .nodeLimit }
         let identifier = builder.reserve()
-        builderCount += 1
-        if let anchor {
-            guard anchors[anchor] == nil else { throw .duplicateAnchor(anchor) }
-            anchors[anchor] = identifier
-        }
+        count += 1
+        if let anchor { anchors[anchor] = identifier }
         return identifier
     }
 
@@ -139,9 +139,18 @@ extension YAML.Compose.Implementation {
         tag: YAML.Tag,
         style: YAML.Presentation.Style
     ) -> (tag: YAML.Tag, content: String) {
-        guard tag == .nonSpecific && style == .plain else {
-            return (tag == .nonSpecific ? .string : tag, content)
+        guard tag == .nonSpecific else {
+            let found = resolve(content)
+            if found.tag == tag { return found }
+            if tag == .floating, found.tag == .integer, let floating = Double(found.content) {
+                return (tag, String(floating))
+            }
+            return (tag, content)
         }
+        return style == .plain ? resolve(content) : (.string, content)
+    }
+
+    private func resolve(_ content: String) -> (tag: YAML.Tag, content: String) {
         switch schema.identifier {
         case .failsafe:
             return (.string, content)

@@ -3,8 +3,8 @@ extension YAML.Compose {
     public enum Error: Swift::Error, Equatable {
         case invalidEvent
         case empty
+        case severalDocuments
         case undefinedAnchor(YAML.Serialization.Anchor)
-        case duplicateAnchor(YAML.Serialization.Anchor)
         case nodeLimit
         case aliasLimit
         case graph(YAML.Representation.Graph.Error)

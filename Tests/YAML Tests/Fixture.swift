@@ -31,6 +31,34 @@ extension Fixture {
         }
     }
 
+    static func text(_ source: String) -> String? {
+        do throws(YAML.Parse.Error) {
+            return try events(source).joined(separator: "\n")
+        } catch {
+            return nil
+        }
+    }
+
+    static func contents(_ stream: YAML.Serialization.Stream) -> [String] {
+        stream.events.compactMap { event in
+            if case .scalar(let content, _, _, _, _) = event { content } else { nil }
+        }
+    }
+
+    static func graphs(_ source: String) throws(Fixture.Error) -> [String] {
+        let stream: YAML.Serialization.Stream
+        do throws(YAML.Parse.Error) {
+            stream = try YAML.Parse.events(source)
+        } catch {
+            throw .parse(error)
+        }
+        do throws(YAML.Compose.Error) {
+            return try YAML.Compose.graphs(from: stream).map { describe($0.root, in: $0) }
+        } catch {
+            throw .compose(error)
+        }
+    }
+
     static func failure(_ source: String, limits: YAML.Limits = .default) -> YAML.Parse.Error? {
         do throws(YAML.Parse.Error) {
             _ = try YAML.Parse.events(source, limits: limits)
@@ -65,8 +93,17 @@ extension Fixture {
 
         case .tabIndentation(let position): "tabIndentation " + describe(position)
 
-        case .unsupported(let construct, let position):
-            "unsupported(\(construct)) " + describe(position)
+        case .duplicateDirective(let position): "duplicateDirective " + describe(position)
+
+        case .unsupportedVersion(let version, let position):
+            "unsupportedVersion(\(version.major).\(version.minor)) " + describe(position)
+
+        case .undefinedHandle(let handle, let position):
+            "undefinedHandle(\(handle)) " + describe(position)
+
+        case .invalidTag(let position): "invalidTag " + describe(position)
+
+        case .keyLimit(let position): "keyLimit " + describe(position)
         }
     }
 
@@ -84,20 +121,44 @@ extension Fixture {
 
         case .documentEnd(let explicit, _): explicit ? "-DOC ..." : "-DOC"
 
-        case .sequenceStart(let anchor, _, let style, _):
-            "+SEQ" + (style == .flow ? " []" : "") + describe(anchor)
+        case .sequenceStart(let anchor, let tag, let style, _):
+            "+SEQ" + (style == .flow ? " []" : "") + describe(anchor) + describe(tag)
 
         case .sequenceEnd: "-SEQ"
 
-        case .mappingStart(let anchor, _, let style, _):
-            "+MAP" + (style == .flow ? " {}" : "") + describe(anchor)
+        case .mappingStart(let anchor, let tag, let style, _):
+            "+MAP" + (style == .flow ? " {}" : "") + describe(anchor) + describe(tag)
 
         case .mappingEnd: "-MAP"
 
         case .alias(let anchor, _): "=ALI *" + anchor.name
 
-        case .scalar(let content, let anchor, _, let style, _):
-            "=VAL" + describe(anchor) + " " + describe(style) + escape(content)
+        case .scalar(let content, let anchor, let tag, let style, _):
+            "=VAL" + describe(anchor) + (tag == .string && style != .plain ? "" : describe(tag))
+                + " " + describe(style) + escape(content)
+        }
+    }
+
+    private static func describe(_ tag: YAML.Tag) -> String {
+        let core = "tag:yaml.org,2002:"
+        return switch tag {
+        case .nonSpecific: ""
+
+        case .string: " <\(core)str>"
+
+        case .sequence: " <\(core)seq>"
+
+        case .mapping: " <\(core)map>"
+
+        case .null: " <\(core)null>"
+
+        case .boolean: " <\(core)bool>"
+
+        case .integer: " <\(core)int>"
+
+        case .floating: " <\(core)float>"
+
+        case .local(let text), .global(let text): " <\(text)>"
         }
     }
 
@@ -142,20 +203,21 @@ extension Fixture {
     }
 
     private static func escape(_ content: String) -> String {
-        var escaped = ""
-        for character in content {
-            switch character {
-            case "\\": escaped += "\\\\"
+        let escaped = content.utf8.flatMap { byte -> [UInt8] in
+            switch byte {
+            case UInt8(ascii: "\\"): Array(#"\\"#.utf8)
 
-            case "\n": escaped += "\\n"
+            case UInt8(ascii: "\n"): Array(#"\n"#.utf8)
 
-            case "\t": escaped += "\\t"
+            case UInt8(ascii: "\t"): Array(#"\t"#.utf8)
 
-            case "\r": escaped += "\\r"
+            case UInt8(ascii: "\r"): Array(#"\r"#.utf8)
 
-            default: escaped.append(character)
+            case 0x08: Array(#"\b"#.utf8)
+
+            default: [byte]
             }
         }
-        return escaped
+        return String(decoding: escaped, as: UTF8.self)
     }
 }

@@ -7,13 +7,17 @@ extension YAML.Parse {
         case eventLimit
         case depthLimit
         case scalarLimit
+        case keyLimit(Lexer.Position)
         case invalidEncoding(Lexer.Position)
         case unexpectedCharacter(Character, Lexer.Position)
         case unexpectedEnd(Lexer.Position)
         case trailingContent(Lexer.Position)
         case invalidIndentation(Lexer.Position)
         case tabIndentation(Lexer.Position)
-        case unsupported(YAML.Parse.Construct, Lexer.Position)
+        case duplicateDirective(Lexer.Position)
+        case unsupportedVersion(YAML.Version, Lexer.Position)
+        case undefinedHandle(String, Lexer.Position)
+        case invalidTag(Lexer.Position)
     }
 }
 

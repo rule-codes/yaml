@@ -56,3 +56,7 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `YAML.Source` (enum)
 - `YAML.Tag` (enum)
 - `YAML.Version` (struct)
+
+## Notice
+
+The cases in `Tests/YAML Tests/Suite.Cases.swift` are those of [yaml-test-suite](https://github.com/yaml/yaml-test-suite), Copyright (c) 2016-2020 Ingy döt Net, under the MIT licence in `Tests/LICENSE-MIT`.

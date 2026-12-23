@@ -40,6 +40,42 @@ extension `YAML.Parse Tests`.Test.Unit {
     @Test func `byte order mark before the document is skipped`() throws {
         #expect(try Fixture.graph("\u{FEFF}--- a\n") == #""a""#)
     }
+
+    @Test func `start marker ends a document and begins the next`() throws {
+        #expect(
+            try Fixture.events("a: 1\n---\nb\n") == [
+                "+STR", "+DOC", "+MAP", "=VAL :a", "=VAL :1", "-MAP", "-DOC", "+DOC ---", "=VAL :b",
+                "-DOC", "-STR",
+            ]
+        )
+        #expect(try Fixture.graphs("---\na\n---\nb\n") == [#""a""#, #""b""#])
+        #expect(try Fixture.graphs("---\n---\n") == ["null", "null"])
+        #expect(try Fixture.graphs("--- |\n a\n--- >\n b\n") == [#""a\n""#, #""b\n""#])
+        #expect(try Fixture.graphs("") == [])
+    }
+
+    @Test func `directives open a document after the start of the stream or an end marker`() throws {
+        let source = "%YAML 1.2 # note\n%TAG !e! tag:e.org:\n%NEW a  b\n---\na\n...\n%YAML 1.1\n--- b\n"
+        let starts = try YAML.Parse.events(source).events.compactMap { event in
+            if case .documentStart(_, let directives, _) = event { directives } else { nil }
+        }
+        #expect(starts.count == 2)
+        #expect(
+            starts.first == [
+                .version(.version12), .tag(handle: "!e!", prefix: "tag:e.org:"),
+                .reserved(name: "NEW", parameters: ["a", "b"]),
+            ]
+        )
+        guard case .version(let version)? = starts.last?.first else {
+            Issue.record("Expected a version")
+            return
+        }
+        #expect(version.minor == 1)
+    }
+
+    @Test func `byte order mark can stand before each document`() throws {
+        #expect(try Fixture.graphs("a\n\u{FEFF}---\nb\n...\n\u{FEFF}# note\nc\n") == [#""a""#, #""b""#, #""c""#])
+    }
 }
 
 extension `YAML.Parse Tests`.Test.`Edge Case` {
@@ -50,12 +86,9 @@ extension `YAML.Parse Tests`.Test.`Edge Case` {
         #expect(try Fixture.graph("a:\n  ---\n") == #"{"a": "---"}"#)
     }
 
-    @Test func `second document throws unsupported at its first line`() {
-        #expect(Fixture.refusal("a: 1\n---\nb: 2\n") == "unsupported(document) 2:1")
-        #expect(Fixture.refusal("---\na\n---\nb\n") == "unsupported(document) 3:1")
-        #expect(Fixture.refusal("a\n...\nb\n") == "unsupported(document) 3:1")
-        #expect(Fixture.refusal("a\n...\n%YAML 1.2\n---\nb\n") == "unsupported(document) 3:1")
-        #expect(Fixture.refusal("---\n---\n") == "unsupported(document) 2:1")
+    @Test func `document without a start marker follows only an end marker`() throws {
+        #expect(Fixture.refusal("- a\nb: 1\n") == "trailingContent 2:1")
+        #expect(try Fixture.graphs("- a\n...\nb: 1\n") == [#"["a"]"#, #"{"b": 1}"#])
     }
 
     @Test func `block collection on the line of the start marker throws`() {
@@ -72,5 +105,27 @@ extension `YAML.Parse Tests`.Test.`Edge Case` {
         #expect(Fixture.refusal("\"a\n---\nb\"\n") == "unexpectedCharacter(-) 2:1")
         #expect(Fixture.refusal("'a\n...\nb'\n") == "unexpectedCharacter(.) 2:1")
         #expect(Fixture.refusal("[a,\n---\n]\n") == "unexpectedCharacter(-) 2:1")
+    }
+
+    @Test func `directive that is wrong or out of place throws with its position`() {
+        #expect(Fixture.refusal("%YAML 1.2\n") == "unexpectedEnd 2:1")
+        #expect(Fixture.refusal("%YAML 1.2\na\n") == "unexpectedCharacter(a) 2:1")
+        #expect(Fixture.refusal("%YAML 2.0\n---\n") == "unsupportedVersion(2.0) 1:7")
+        #expect(Fixture.refusal("%YAML 1\n---\n") == "unexpectedCharacter(\n) 1:8")
+        #expect(Fixture.refusal("%YAML 1.2 b\n---\n") == "unexpectedCharacter(b) 1:11")
+        #expect(Fixture.refusal("%YAML 1.99999999999999999999\n---\n") == "unexpectedCharacter(9) 1:28")
+        #expect(Fixture.refusal("% a\n---\n") == "unexpectedCharacter( ) 1:2")
+        #expect(Fixture.refusal("%TAG !e tag:e\n---\n") == "unexpectedCharacter( ) 1:8")
+        #expect(Fixture.refusal("%TAG !e! ,\n---\n") == "unexpectedCharacter(,) 1:10")
+        #expect(Fixture.refusal("- a\n%YAML 1.2\n---\n") == "trailingContent 2:1")
+    }
+
+    @Test func `handle holds only for the document that declares it`() {
+        #expect(Fixture.refusal("%TAG !e! x:\n--- !e!a b\n--- !e!a b\n") == "undefinedHandle(!e!) 3:5")
+    }
+
+    @Test func `byte order mark inside a node throws`() {
+        #expect(Fixture.refusal("a: b\u{FEFF}\n") == "unexpectedCharacter(\u{FEFF}) 1:5")
+        #expect(Fixture.refusal("[a,\n\u{FEFF}b]") == "unexpectedCharacter(\u{FEFF}) 2:1")
     }
 }
