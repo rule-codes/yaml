@@ -3,7 +3,11 @@ import YAML
 
 @Suite
 struct `Specification Tests` {
-    @Test func `examples 2 20 to 2 23 read types and tags`() throws {
+    @Test func `examples 2 19 to 2 23 read types and tags`() throws {
+        #expect(
+            try Fixture.graph("canonical: 12345\ndecimal: +12345\noctal: 0o14\nhexadecimal: 0xC\n")
+                == #"{"canonical": 12345, "decimal": 12345, "octal": 12, "hexadecimal": 12}"#
+        )
         #expect(
             try Fixture.graph("canonical: 1.23015e+3\nexponential: 12.3015e+02\nfixed: 1230.15\nnegative infinity: -.inf\nnot a number: .nan\n")
                 == #"{"canonical": 1230.15, "exponential": 1230.15, "fixed": 1230.15, "negative infinity": -inf, "not a number": nan}"#
@@ -13,8 +17,8 @@ struct `Specification Tests` {
                 == #"{null: null, "booleans": [true, false], "string": "012345"}"#
         )
         #expect(
-            try Fixture.graph("canonical: 2001-12-15T02:59:43.1Z\nspaced: 2001-12-14 21:59:43.10 -5\ndate: 2002-12-14\n")
-                == #"{"canonical": "2001-12-15T02:59:43.1Z", "spaced": "2001-12-14 21:59:43.10 -5", "date": "2002-12-14"}"#
+            try Fixture.graph("canonical: 2001-12-15T02:59:43.1Z\niso8601: 2001-12-14t21:59:43.10-05:00\nspaced: 2001-12-14 21:59:43.10 -5\ndate: 2002-12-14\n")
+                == #"{"canonical": "2001-12-15T02:59:43.1Z", "iso8601": "2001-12-14t21:59:43.10-05:00", "spaced": "2001-12-14 21:59:43.10 -5", "date": "2002-12-14"}"#
         )
         let events = try Fixture.events(
             "---\nnot-date: !!str 2002-04-28\n\npicture: !!binary |\n R0lGODlhDAAMAIQAAP//9/X\n 56enmleECcgggoBADs=\n\napplication specific tag: !something |\n The semantics of the tag\n above may be different for\n different documents.\n"
@@ -63,6 +67,14 @@ struct `Specification Tests` {
     }
 
     @Test func `examples of chapters 7 to 9 on keys, block scalars and documents`() throws {
+        #expect(
+            try Fixture.graph("{\nunquoted : \"separate\",\nhttps://foo.com,\nomitted value:,\n: omitted key,\n}\n")
+                == #"{"unquoted": "separate", "https://foo.com": null, "omitted value": null, null: "omitted key"}"#
+        )
+        #expect(
+            try Fixture.graph("- [ YAML : separate ]\n- [ : empty key entry ]\n- [ {JSON: like}:adjacent ]\n")
+                == #"[[{"YAML": "separate"}], [{null: "empty key entry"}], [{{"JSON": "like"}: "adjacent"}]]"#
+        )
         #expect(Fixture.refusal("[ foo\n bar: invalid ]") == "unexpectedCharacter(:) 2:5")
         #expect(Fixture.refusal("[ \"foo" + String(repeating: ".", count: 1024) + "bar\": invalid ]") == "keyLimit 1:3")
         #expect(Fixture.refusal("- |\n  \n \n text\n") == "invalidIndentation 4:2")
