@@ -1,5 +1,5 @@
 extension YAML.Compose.Schema {
-    func resolve(_ content: String) -> (tag: YAML.Tag, content: String) {
+    package func resolve(_ content: String) -> (tag: YAML.Tag, content: String) {
         switch identifier {
         case .failsafe:
             return (.string, content)
@@ -28,7 +28,7 @@ extension YAML.Compose.Schema {
         } else {
             _ = Self.digits(&rest)
         }
-        if rest.isEmpty, let integer = Int(content) { return (.integer, String(integer)) }
+        if rest.isEmpty { return (.integer, Self.canonical(content)) }
         if rest.first == UInt8(ascii: ".") {
             rest = rest.dropFirst()
             _ = Self.digits(&rest)
@@ -56,9 +56,9 @@ extension YAML.Compose.Schema {
 
         default: break
         }
-        if let integer = Int(content) { return (.integer, String(integer)) }
+        if Self.isDecimal(content) { return (.integer, Self.canonical(content)) }
         if let integer = Self.radix(content, prefix: "0o", digits: "01234567", radix: 8) {
-            return (.integer, String(integer))
+            return (.integer, integer)
         }
         if let integer = Self.radix(
             content,
@@ -66,7 +66,7 @@ extension YAML.Compose.Schema {
             digits: "0123456789abcdefABCDEF",
             radix: 16
         ) {
-            return (.integer, String(integer))
+            return (.integer, integer)
         }
         var rest = ArraySlice(content.utf8)
         if rest.first == UInt8(ascii: "-") || rest.first == UInt8(ascii: "+") {
@@ -114,10 +114,24 @@ extension YAML.Compose.Schema {
         prefix: String,
         digits: String,
         radix: Int
-    ) -> Int? {
+    ) -> String? {
         guard content.hasPrefix(prefix) else { return nil }
         let body = content.dropFirst(prefix.count)
         guard !body.isEmpty, body.allSatisfy({ digits.contains($0) }) else { return nil }
-        return Int(body, radix: radix)
+        return UInt128(body, radix: radix).map { String($0) } ?? content
+    }
+
+    private static func isDecimal(_ content: String) -> Bool {
+        var rest = ArraySlice(content.utf8)
+        if rest.first == UInt8(ascii: "-") || rest.first == UInt8(ascii: "+") {
+            rest = rest.dropFirst()
+        }
+        return digits(&rest) > 0 && rest.isEmpty
+    }
+
+    private static func canonical(_ content: String) -> String {
+        let magnitude = content.drop { $0 == "-" || $0 == "+" }.drop { $0 == "0" }
+        if magnitude.isEmpty { return "0" }
+        return content.first == "-" ? "-" + magnitude : String(magnitude)
     }
 }

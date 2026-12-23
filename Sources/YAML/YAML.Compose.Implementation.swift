@@ -1,3 +1,4 @@
+import Lexer
 extension YAML.Compose {
     struct Implementation {
         private let events: [YAML.Serialization.Event]
@@ -7,34 +8,37 @@ extension YAML.Compose {
         private var aliases = 0
         private var anchors: [YAML.Serialization.Anchor: YAML.Representation.Node.Identifier] = [:]
         private var builder = YAML.Representation.Graph.Builder()
-        private var count: Int
+        private var total = 0
+        private var origins: [YAML.Compose.Origin] = []
+        private(set) var failure: Lexer.Position?
 
         init(events: [YAML.Serialization.Event], schema: Schema, limits: YAML.Limits) {
             self.events = events
             self.schema = schema
             self.limits = limits
-            count = 0
         }
     }
 }
 
 extension YAML.Compose.Implementation {
-    mutating func compose() throws(YAML.Compose.Error) -> [YAML.Representation.Graph] {
+    mutating func compose() throws(YAML.Compose.Error) -> [YAML.Compose.Document] {
         guard consumeStreamStart() else { throw .invalidEvent }
-        var graphs: [YAML.Representation.Graph] = []
+        var documents: [YAML.Compose.Document] = []
         while consumeDocumentStart() {
             anchors.removeAll()
             builder = YAML.Representation.Graph.Builder()
+            origins.removeAll(keepingCapacity: true)
             let root = try composeNode()
             guard consumeDocumentEnd() else { throw .invalidEvent }
             do throws(YAML.Representation.Graph.Error) {
-                graphs.append(try builder.finalize(root: root))
+                documents.append(.init(graph: try builder.finalize(root: root), origins: origins))
             } catch let error {
+                if case .duplicateKey(let key) = error { failure = key.value(in: origins)?.mark }
                 throw .graph(error)
             }
         }
         guard consumeStreamEnd(), position == events.count else { throw .invalidEvent }
-        return graphs
+        return documents
     }
 
     private mutating func composeNode() throws(YAML.Compose.Error)
@@ -42,25 +46,29 @@ extension YAML.Compose.Implementation {
     {
         guard position < events.count else { throw .invalidEvent }
         switch events[position] {
-        case .scalar(let content, let anchor, let tag, let style, _):
+        case .scalar(let content, let anchor, let tag, let style, let mark):
             position += 1
-            let identifier = try reserve(anchor: anchor)
+            let isImplicit = tag == .nonSpecific && style == .plain
+            let origin = YAML.Compose.Origin(mark: mark, text: content, isImplicit: isImplicit)
+            let identifier = try reserve(anchor: anchor, origin: origin)
             let resolved = resolve(content: content, tag: tag, style: style)
             try define(identifier, node: .init(tag: resolved.tag, kind: .scalar(resolved.content)))
             return identifier
 
-        case .alias(let anchor, _):
+        case .alias(let anchor, let mark):
             position += 1
             aliases += 1
+            failure = mark
             guard UInt(aliases) <= limits.aliases else { throw .aliasLimit }
             guard let identifier = anchors[anchor] else { throw .undefinedAnchor(anchor) }
+            failure = nil
             return identifier
 
-        case .sequenceStart(let anchor, let tag, _, _):
-            return try composeSequence(anchor: anchor, tag: tag)
+        case .sequenceStart(let anchor, let tag, _, let mark):
+            return try composeSequence(anchor: anchor, tag: tag, mark: mark)
 
-        case .mappingStart(let anchor, let tag, _, _):
-            return try composeMapping(anchor: anchor, tag: tag)
+        case .mappingStart(let anchor, let tag, _, let mark):
+            return try composeMapping(anchor: anchor, tag: tag, mark: mark)
 
         default:
             throw .invalidEvent
@@ -69,10 +77,12 @@ extension YAML.Compose.Implementation {
 
     private mutating func composeSequence(
         anchor: YAML.Serialization.Anchor?,
-        tag: YAML.Tag
+        tag: YAML.Tag,
+        mark: Lexer.Position
     ) throws(YAML.Compose.Error) -> YAML.Representation.Node.Identifier {
         position += 1
-        let identifier = try reserve(anchor: anchor)
+        let origin = YAML.Compose.Origin(mark: mark, text: "", isImplicit: false)
+        let identifier = try reserve(anchor: anchor, origin: origin)
         var children: [YAML.Representation.Node.Identifier] = []
         while position < events.count {
             if case .sequenceEnd = events[position] {
@@ -91,10 +101,12 @@ extension YAML.Compose.Implementation {
 
     private mutating func composeMapping(
         anchor: YAML.Serialization.Anchor?,
-        tag: YAML.Tag
+        tag: YAML.Tag,
+        mark: Lexer.Position
     ) throws(YAML.Compose.Error) -> YAML.Representation.Node.Identifier {
         position += 1
-        let identifier = try reserve(anchor: anchor)
+        let origin = YAML.Compose.Origin(mark: mark, text: "", isImplicit: false)
+        let identifier = try reserve(anchor: anchor, origin: origin)
         var entries: [YAML.Representation.Mapping.Entry] = []
         while position < events.count {
             if case .mappingEnd = events[position] {
@@ -114,11 +126,16 @@ extension YAML.Compose.Implementation {
     }
 
     private mutating func reserve(
-        anchor: YAML.Serialization.Anchor?
+        anchor: YAML.Serialization.Anchor?,
+        origin: YAML.Compose.Origin
     ) throws(YAML.Compose.Error) -> YAML.Representation.Node.Identifier {
-        guard UInt(count) < limits.nodes else { throw .nodeLimit }
+        guard UInt(total) < limits.nodes else {
+            failure = origin.mark
+            throw .nodeLimit
+        }
+        total += 1
         let identifier = builder.reserve()
-        count += 1
+        origins.append(origin)
         if let anchor { anchors[anchor] = identifier }
         return identifier
     }

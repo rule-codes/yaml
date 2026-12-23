@@ -12,7 +12,8 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "YAML", targets: ["YAML"])
+        .library(name: "YAML", targets: ["YAML"]),
+        .library(name: "YAML Standard Library Integration", targets: ["YAML Standard Library Integration"]),
     ],
     dependencies: [
         .package(
@@ -51,10 +52,21 @@ let package = Package(
             ],
             path: "Sources/YAML"
         ),
+        .target(
+            name: "YAML Standard Library Integration",
+            dependencies: [
+                .target(name: "YAML"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Lexer", package: "lexer"),
+                .product(name: "Ordinal", package: "ordinal"),
+                .product(name: "Text", package: "text"),
+            ]
+        ),
         .testTarget(
             name: "YAML Tests",
             dependencies: [
                 .target(name: "YAML"),
+                .target(name: "YAML Standard Library Integration"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lexer", package: "lexer"),
                 .product(name: "Text", package: "text"),

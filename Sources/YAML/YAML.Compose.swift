@@ -20,6 +20,19 @@ extension YAML.Compose {
         limits: YAML.Limits = .default
     ) throws(YAML.Compose.Error) -> [YAML.Representation.Graph] {
         var implementation = Implementation(events: stream.events, schema: schema, limits: limits)
-        return try implementation.compose()
+        return try implementation.compose().map(\.graph)
+    }
+
+    package static func documents(
+        from stream: YAML.Serialization.Stream,
+        schema: Schema,
+        limits: YAML.Limits
+    ) throws(Failure) -> [Document] {
+        var implementation = Implementation(events: stream.events, schema: schema, limits: limits)
+        do throws(YAML.Compose.Error) {
+            return try implementation.compose()
+        } catch {
+            throw Failure(error: error, mark: implementation.failure)
+        }
     }
 }

@@ -10,10 +10,12 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/yaml", branch: "main")`
 - `.product(name: "YAML", package: "yaml")`
+- `.product(name: "YAML Standard Library Integration", package: "yaml")`
 
 ## Products
 
 - `YAML` (library)
+- `YAML Standard Library Integration` (library)
 
 ## Platforms
 
