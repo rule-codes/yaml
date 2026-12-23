@@ -36,4 +36,26 @@ extension YAML.Tag {
         default: self = text.utf8.first == UInt8(ascii: "!") ? .local(text) : .global(text)
         }
     }
+
+    var text: String? {
+        switch self {
+        case .nonSpecific: nil
+
+        case .string: Self.repository + "str"
+
+        case .sequence: Self.repository + "seq"
+
+        case .mapping: Self.repository + "map"
+
+        case .null: Self.repository + "null"
+
+        case .boolean: Self.repository + "bool"
+
+        case .integer: Self.repository + "int"
+
+        case .floating: Self.repository + "float"
+
+        case .local(let text), .global(let text): text
+        }
+    }
 }

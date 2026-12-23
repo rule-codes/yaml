@@ -5,7 +5,7 @@ public import Tagged
 extension YAML.Representation {
     public struct Graph: Sendable {
         public let root: Node.Identifier
-        private let storage: Graph::Graph.Sequential<Node, Node>
+        let storage: Graph::Graph.Sequential<Node, Node>
 
         public init(root: Node.Identifier, nodes: [Node]) throws(Error) {
             guard root.isValid(in: nodes) else { throw .invalidRoot(root) }

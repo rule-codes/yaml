@@ -140,136 +140,14 @@ extension YAML.Compose.Implementation {
         style: YAML.Presentation.Style
     ) -> (tag: YAML.Tag, content: String) {
         guard tag == .nonSpecific else {
-            let found = resolve(content)
+            let found = schema.resolve(content)
             if found.tag == tag { return found }
             if tag == .floating, found.tag == .integer, let floating = Double(found.content) {
                 return (tag, String(floating))
             }
             return (tag, content)
         }
-        return style == .plain ? resolve(content) : (.string, content)
-    }
-
-    private func resolve(_ content: String) -> (tag: YAML.Tag, content: String) {
-        switch schema.identifier {
-        case .failsafe:
-            return (.string, content)
-
-        case .json:
-            return json(content)
-
-        case .core:
-            return core(content)
-        }
-    }
-
-    private func json(_ content: String) -> (tag: YAML.Tag, content: String) {
-        switch content {
-        case "null": return (.null, "null")
-
-        case "true", "false": return (.boolean, content)
-
-        default: break
-        }
-        var rest = ArraySlice(content.utf8)
-        if rest.first == UInt8(ascii: "-") { rest = rest.dropFirst() }
-        guard let first = rest.first, Self.isDigit(first) else { return (.string, content) }
-        if first == UInt8(ascii: "0") {
-            rest = rest.dropFirst()
-        } else {
-            _ = Self.digits(&rest)
-        }
-        if rest.isEmpty, let integer = Int(content) { return (.integer, String(integer)) }
-        if rest.first == UInt8(ascii: ".") {
-            rest = rest.dropFirst()
-            _ = Self.digits(&rest)
-        }
-        guard Self.exponent(&rest), rest.isEmpty, let floating = Double(content) else {
-            return (.string, content)
-        }
-        return (.floating, String(floating))
-    }
-
-    private func core(_ content: String) -> (tag: YAML.Tag, content: String) {
-        switch content {
-        case "null", "Null", "NULL", "~", "": return (.null, "null")
-
-        case "true", "True", "TRUE": return (.boolean, "true")
-
-        case "false", "False", "FALSE": return (.boolean, "false")
-
-        case ".inf", ".Inf", ".INF", "+.inf", "+.Inf", "+.INF":
-            return (.floating, String(Double.infinity))
-
-        case "-.inf", "-.Inf", "-.INF": return (.floating, String(-Double.infinity))
-
-        case ".nan", ".NaN", ".NAN": return (.floating, String(Double.nan))
-
-        default: break
-        }
-        if let integer = Int(content) { return (.integer, String(integer)) }
-        if let integer = Self.radix(content, prefix: "0o", digits: "01234567", radix: 8) {
-            return (.integer, String(integer))
-        }
-        if let integer = Self.radix(
-            content,
-            prefix: "0x",
-            digits: "0123456789abcdefABCDEF",
-            radix: 16
-        ) {
-            return (.integer, String(integer))
-        }
-        var rest = ArraySlice(content.utf8)
-        if rest.first == UInt8(ascii: "-") || rest.first == UInt8(ascii: "+") {
-            rest = rest.dropFirst()
-        }
-        if rest.first == UInt8(ascii: ".") {
-            rest = rest.dropFirst()
-            guard Self.digits(&rest) > 0 else { return (.string, content) }
-        } else {
-            guard Self.digits(&rest) > 0 else { return (.string, content) }
-            if rest.first == UInt8(ascii: ".") {
-                rest = rest.dropFirst()
-                _ = Self.digits(&rest)
-            }
-        }
-        guard Self.exponent(&rest), rest.isEmpty, let floating = Double(content) else {
-            return (.string, content)
-        }
-        return (.floating, String(floating))
-    }
-
-    private static func isDigit(_ byte: UInt8) -> Bool {
-        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
-    }
-
-    private static func digits(_ rest: inout ArraySlice<UInt8>) -> Int {
-        let count = rest.prefix(while: isDigit).count
-        rest = rest.dropFirst(count)
-        return count
-    }
-
-    private static func exponent(_ rest: inout ArraySlice<UInt8>) -> Bool {
-        guard rest.first == UInt8(ascii: "e") || rest.first == UInt8(ascii: "E") else {
-            return true
-        }
-        rest = rest.dropFirst()
-        if rest.first == UInt8(ascii: "-") || rest.first == UInt8(ascii: "+") {
-            rest = rest.dropFirst()
-        }
-        return digits(&rest) > 0
-    }
-
-    private static func radix(
-        _ content: String,
-        prefix: String,
-        digits: String,
-        radix: Int
-    ) -> Int? {
-        guard content.hasPrefix(prefix) else { return nil }
-        let body = content.dropFirst(prefix.count)
-        guard !body.isEmpty, body.allSatisfy({ digits.contains($0) }) else { return nil }
-        return Int(body, radix: radix)
+        return style == .plain ? schema.resolve(content) : (.string, content)
     }
 
     private mutating func consumeStreamStart() -> Bool {

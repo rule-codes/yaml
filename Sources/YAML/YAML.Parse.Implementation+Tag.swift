@@ -82,7 +82,7 @@ extension YAML.Parse.Implementation {
         return String(text)
     }
 
-    private static func prefix(_ handle: String) -> String? {
+    static func prefix(_ handle: String) -> String? {
         switch handle {
         case "!": "!"
 
@@ -92,7 +92,7 @@ extension YAML.Parse.Implementation {
         }
     }
 
-    private static func isWord(_ scalar: Unicode.Scalar) -> Bool {
+    static func isWord(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar {
         case "a"..."z", "A"..."Z", "0"..."9", "-": true
 
@@ -100,7 +100,7 @@ extension YAML.Parse.Implementation {
         }
     }
 
-    private static func isURI(_ scalar: Unicode.Scalar) -> Bool {
+    static func isURI(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar {
         case "%", "#", ";", "/", "?", ":", "@", "&", "=", "+", "$", ",", "_", ".", "!", "~", "*",
             "'", "(", ")", "[", "]":
@@ -110,11 +110,11 @@ extension YAML.Parse.Implementation {
         }
     }
 
-    private static func isTagCharacter(_ scalar: Unicode.Scalar) -> Bool {
+    static func isTagCharacter(_ scalar: Unicode.Scalar) -> Bool {
         isURI(scalar) && scalar != "!" && !isFlowIndicator(scalar)
     }
 
-    private static func isTag(_ text: String) -> Bool {
+    static func isTag(_ text: String) -> Bool {
         if text.utf8.first == UInt8(ascii: "!") { return text.utf8.count > 1 }
         guard let end = text.utf8.firstIndex(of: UInt8(ascii: ":")) else { return false }
         let scheme = text.utf8[..<end].map { Unicode.Scalar($0) }
