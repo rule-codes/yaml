@@ -72,6 +72,34 @@
         }
 
         @Test
+        func `Graph.== compares two graphs`() {
+            var builder = YAML.Representation.Graph.Builder()
+            let identifier = builder.reserve()
+            let nodes = [YAML.Representation.Node(tag: .string, kind: .scalar("a"))]
+            do throws(YAML.Representation.Graph.Error) {
+                let graph = try YAML.Representation.Graph(root: identifier, nodes: nodes)
+                Self.record("YAML.Representation.Graph.==(_:_:)", expected: 1) {
+                    Benchmark.consume(graph == graph)
+                }
+            } catch {}
+        }
+
+        @Test
+        func `Graph.hash(into:) hashes the root`() {
+            var builder = YAML.Representation.Graph.Builder()
+            let identifier = builder.reserve()
+            let nodes = [YAML.Representation.Node(tag: .string, kind: .scalar("a"))]
+            do throws(YAML.Representation.Graph.Error) {
+                let graph = try YAML.Representation.Graph(root: identifier, nodes: nodes)
+                var hasher = Hasher()
+                Self.record("YAML.Representation.Graph.hash(into:)", expected: 0) {
+                    graph.hash(into: &hasher)
+                }
+                Benchmark.consume(hasher.finalize())
+            } catch {}
+        }
+
+        @Test
         func `Mapping.Entry.init(key:value:) pairs two identifiers`() {
             var builder = YAML.Representation.Graph.Builder()
             let key = builder.reserve()

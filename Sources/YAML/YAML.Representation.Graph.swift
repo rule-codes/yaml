@@ -47,27 +47,29 @@ extension YAML.Representation {
 }
 
 extension YAML.Representation.Graph {
+    private typealias Lookup = (YAML.Representation.Node.Identifier) -> YAML.Representation.Node?
+
     private static func equal(
         _ left: YAML.Representation.Node.Identifier,
         _ right: YAML.Representation.Node.Identifier,
         in nodes: [YAML.Representation.Node]
     ) -> Bool {
         var assumed: [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)] = []
-        return equal(left, right, in: nodes, assuming: &assumed)
+        return left == right
+            || equal(left, right, lhs: { $0.value(in: nodes) }, rhs: { $0.value(in: nodes) }, assuming: &assumed)
     }
 
     private static func equal(
         _ left: YAML.Representation.Node.Identifier,
         _ right: YAML.Representation.Node.Identifier,
-        in nodes: [YAML.Representation.Node],
+        lhs: Lookup,
+        rhs: Lookup,
         assuming assumed: inout [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)]
     ) -> Bool {
-        if left == right || assumed.contains(where: { $0.0 == left && $0.1 == right }) {
+        if assumed.contains(where: { $0.0 == left && $0.1 == right }) {
             return true
         }
-        guard let first = left.value(in: nodes), let second = right.value(in: nodes),
-            first.tag == second.tag
-        else {
+        guard let first = lhs(left), let second = rhs(right), first.tag == second.tag else {
             return false
         }
         let mark = assumed.count
@@ -80,12 +82,12 @@ extension YAML.Representation.Graph {
         case (.sequence(let a), .sequence(let b)):
             result =
                 a.count == b.count
-                && zip(a, b).allSatisfy { equal($0, $1, in: nodes, assuming: &assumed) }
+                && zip(a, b).allSatisfy { equal($0, $1, lhs: lhs, rhs: rhs, assuming: &assumed) }
 
         case (.mapping(let a), .mapping(let b)):
             result =
                 a.count == b.count
-                && matches(a, b, in: nodes, assuming: &assumed)
+                && matches(a, b, lhs: lhs, rhs: rhs, assuming: &assumed)
 
         default:
             result = false
@@ -105,9 +107,9 @@ extension YAML.Representation.Graph {
 
     private static func signature(
         _ identifier: YAML.Representation.Node.Identifier,
-        in nodes: [YAML.Representation.Node]
+        lookup: Lookup
     ) -> Signature? {
-        guard let node = identifier.value(in: nodes) else { return nil }
+        guard let node = lookup(identifier) else { return nil }
         switch node.kind {
         case .scalar(let text): return Signature(tag: node.tag, shape: 0, text: text, count: 0)
         case .sequence(let items): return Signature(tag: node.tag, shape: 1, text: "", count: items.count)
@@ -118,23 +120,24 @@ extension YAML.Representation.Graph {
     private static func matches(
         _ a: [YAML.Representation.Mapping.Entry],
         _ b: [YAML.Representation.Mapping.Entry],
-        in nodes: [YAML.Representation.Node],
+        lhs: Lookup,
+        rhs: Lookup,
         assuming assumed: inout [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)]
     ) -> Bool {
         var buckets: [Signature: [YAML.Representation.Mapping.Entry]] = [:]
         for entry in b {
-            if let key = signature(entry.key, in: nodes) {
+            if let key = signature(entry.key, lookup: rhs) {
                 buckets[key, default: []].append(entry)
             }
         }
         for x in a {
-            guard let key = signature(x.key, in: nodes), let candidates = buckets[key] else {
+            guard let key = signature(x.key, lookup: lhs), let candidates = buckets[key] else {
                 return false
             }
             var found = false
             for y in candidates {
-                if equal(x.key, y.key, in: nodes, assuming: &assumed)
-                    && equal(x.value, y.value, in: nodes, assuming: &assumed)
+                if equal(x.key, y.key, lhs: lhs, rhs: rhs, assuming: &assumed)
+                    && equal(x.value, y.value, lhs: lhs, rhs: rhs, assuming: &assumed)
                 {
                     found = true
                     break
@@ -154,5 +157,18 @@ extension YAML.Representation.Graph {
             return nil
         }
         return storage[identifier]
+    }
+}
+
+extension YAML.Representation.Graph: Swift.Equatable {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        var assumed: [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)] = []
+        return equal(lhs.root, rhs.root, lhs: { lhs[$0] }, rhs: { rhs[$0] }, assuming: &assumed)
+    }
+}
+
+extension YAML.Representation.Graph: Swift.Hashable {
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(Self.signature(root, lookup: { self[$0] }))
     }
 }
