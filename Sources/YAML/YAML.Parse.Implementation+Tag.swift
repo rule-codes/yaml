@@ -12,7 +12,7 @@ extension YAML.Parse.Implementation {
             } else {
                 break
             }
-            guard isPlainEnd(at: 0) else { throw unexpected() }
+            guard isPlainEnd(at: 0) || isNameEnd else { throw unexpected() }
             try next(&self)
         }
         return properties
@@ -20,11 +20,18 @@ extension YAML.Parse.Implementation {
 
     mutating func parseName() throws(YAML.Parse.Error) -> String {
         var name = String.UnicodeScalarView()
-        while let scalar = peek(), !isSeparator(at: 0), !Self.isFlowIndicator(scalar) {
+        while let scalar = peek(), !isSeparator(at: 0), !Self.isFlowIndicator(scalar),
+            options.anchor == .text || Self.isWord(scalar) || scalar == "_"
+        {
             name.append(try take(scalar))
         }
         guard !name.isEmpty else { throw unexpected() }
         return String(name)
+    }
+
+    var isNameEnd: Bool {
+        guard options.anchor == .word, let last = peek(-1), Self.isWord(last) || last == "_" else { return false }
+        return peek() == ":" || peek() == "?"
     }
 
     private mutating func parseTag() throws(YAML.Parse.Error) -> Properties.Tag {
@@ -33,8 +40,15 @@ extension YAML.Parse.Implementation {
         if consume("<") {
             let text = scan(Self.isURI)
             guard consume(">") else { throw unexpected() }
-            guard Self.isTag(text) else { throw .invalidTag(start) }
-            return .named(.init(text))
+            switch options.verbatim {
+            case .tag:
+                guard Self.isTag(text) else { throw .invalidTag(start) }
+                return .named(.init(text))
+
+            case .text:
+                guard !text.isEmpty, let decoded = Self.decoded(text) else { throw .invalidTag(start) }
+                return .named(.init(decoded))
+            }
         }
         var handle = "!"
         var suffix = scan(Self.isWord)

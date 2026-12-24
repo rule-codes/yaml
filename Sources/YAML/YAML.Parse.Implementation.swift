@@ -5,17 +5,26 @@ extension YAML.Parse {
         let scalars: [Unicode.Scalar]
         let encoding: Encoding
         let limits: YAML.Limits
+        let options: YAML.Parse.Options
         var cursor = Cursor()
         var flow = 0
         var floor = -1
         var isDelimited = false
+        var isOpen = true
+        var released = 0
         var handles: [String: String] = [:]
         var output: [YAML.Serialization.Event] = []
 
-        init(scalars: [Unicode.Scalar], encoding: Encoding, limits: YAML.Limits) {
+        init(
+            scalars: [Unicode.Scalar],
+            encoding: Encoding,
+            limits: YAML.Limits,
+            options: YAML.Parse.Options
+        ) {
             self.scalars = scalars
             self.encoding = encoding
             self.limits = limits
+            self.options = options
         }
     }
 }
@@ -29,7 +38,7 @@ extension YAML.Parse.Implementation {
         _ event: YAML.Serialization.Event,
         at index: Int
     ) throws(YAML.Parse.Error) {
-        guard UInt(output.count) < limits.events else { throw .eventLimit }
+        guard UInt(released + output.count) < limits.events else { throw .eventLimit }
         output.insert(event, at: index)
     }
 

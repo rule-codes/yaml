@@ -2,7 +2,12 @@ extension YAML.Parse.Implementation {
     mutating func parse() throws(YAML.Parse.Error) -> YAML.Serialization.Stream {
         output.reserveCapacity(8)
         try append(.streamStart(mark))
-        var isOpen = true
+        while try parseNext() {}
+        try append(.streamEnd(mark))
+        return .init(events: output)
+    }
+
+    mutating func parseNext() throws(YAML.Parse.Error) -> Bool {
         while true {
             try skipPrefix()
             if isMarker(".") {
@@ -10,10 +15,10 @@ extension YAML.Parse.Implementation {
                 try nextLine()
                 isOpen = true
             } else if isAtEnd {
-                try append(.streamEnd(mark))
-                return .init(events: output)
+                return false
             } else {
-                isOpen = try parseDocument(isOpen: isOpen)
+                isOpen = try parseDocument()
+                return true
             }
         }
     }
@@ -23,7 +28,7 @@ extension YAML.Parse.Implementation {
         while cursor.column == 0, consume("\u{FEFF}") { try nextLine() }
     }
 
-    private mutating func parseDocument(isOpen: Bool) throws(YAML.Parse.Error) -> Bool {
+    private mutating func parseDocument() throws(YAML.Parse.Error) -> Bool {
         handles.removeAll()
         let directives = isOpen ? try parseDirectives() : []
         let explicit = isMarker("-")
@@ -34,7 +39,6 @@ extension YAML.Parse.Implementation {
         try parse(.block(.init(parent: -1, depth: 0, inline: !explicit, compact: false)))
         try skipPrefix()
         let ended = isMarker(".")
-        guard ended || isAtEnd || isMarker("-") else { throw .trailingContent(mark) }
         if ended {
             advance(3)
             try nextLine()

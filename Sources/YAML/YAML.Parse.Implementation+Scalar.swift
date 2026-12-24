@@ -7,7 +7,7 @@ extension YAML.Parse.Implementation {
         while let scalar = peek(), Self.isBreak(scalar) {
             let saved = cursor
             let folded = skipBreaks()
-            guard !isAtEnd, peek() != "#", !isBoundary, cursor.indentation > floor,
+            guard !isAtEnd, peek() != "#", !isBoundary, flow > 0 && isContinuation || cursor.indentation > floor,
                 try scanPlain(into: &content, folding: folded, count: &count)
             else {
                 cursor = saved
@@ -111,7 +111,7 @@ extension YAML.Parse.Implementation {
 
     private func checkContinuation() throws(YAML.Parse.Error) {
         guard !isAtEnd, !isBoundary else { throw unexpected() }
-        guard cursor.indentation > floor else { throw .invalidIndentation(mark) }
+        guard isContinuation else { throw .invalidIndentation(mark) }
     }
 
     private mutating func parseEscape() throws(YAML.Parse.Error) -> [Unicode.Scalar] {
@@ -247,7 +247,7 @@ extension YAML.Parse.Implementation {
             }
             advance()
         }
-        guard isSeparator(at: 0) else { throw unexpected() }
+        guard isSeparator(at: 0) || isComment else { throw unexpected() }
         skipInline()
         guard isAtLineEnd else { throw unexpected() }
         try skipComment()

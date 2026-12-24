@@ -8,7 +8,11 @@ extension YAML.Parse.Implementation {
         return Self.isBreak(scalar) || isComment
     }
 
-    var isComment: Bool { peek() == "#" && (cursor.isFirst || isSeparator(at: -1)) }
+    var isComment: Bool {
+        peek() == "#" && (options.comment == .adjacent || cursor.isFirst || isSeparator(at: -1))
+    }
+
+    var isContinuation: Bool { options.continuation == .anywhere || cursor.indentation > floor }
 
     var isTabbed: Bool {
         var index = cursor.position
@@ -122,7 +126,7 @@ extension YAML.Parse.Implementation {
         try skipLines()
         guard !isAtEnd, cursor.isFirst else { return }
         guard !isBoundary else { throw unexpected() }
-        guard cursor.indentation > floor else { throw .invalidIndentation(mark) }
+        guard isContinuation else { throw .invalidIndentation(mark) }
     }
 
     mutating func nextLine() throws(YAML.Parse.Error) {

@@ -217,7 +217,7 @@ extension YAML.Parse.Implementation {
             let start = mark
             advance()
             try append(.alias(.init(try parseName()), start))
-            guard isPlainEnd(at: 0) else { throw unexpected() }
+            guard isPlainEnd(at: 0) || isNameEnd else { throw unexpected() }
             isDelimited = false
 
         case ":" where isPlainEnd(at: 1):
