@@ -35,8 +35,12 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `YAML.Compose.Schema` (struct)
 - `YAML.Limits` (struct)
 - `YAML.Parse` (enum)
-- `YAML.Parse.Construct` (enum)
 - `YAML.Parse.Error` (enum)
+- `YAML.Present` (enum)
+- `YAML.Present.Break` (enum)
+- `YAML.Present.Error` (enum)
+- `YAML.Present.Marker` (enum)
+- `YAML.Present.Options` (struct)
 - `YAML.Presentation` (enum)
 - `YAML.Presentation.Directive` (enum)
 - `YAML.Presentation.Style` (enum)
@@ -55,9 +59,18 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `YAML.Serialization.Anchor` (struct)
 - `YAML.Serialization.Event` (enum)
 - `YAML.Serialization.Stream` (struct)
+- `YAML.Serialize` (enum)
+- `YAML.Serialize.Collection` (enum)
+- `YAML.Serialize.Error` (enum)
+- `YAML.Serialize.Options` (struct)
+- `YAML.Serialize.Order` (enum)
 - `YAML.Source` (enum)
 - `YAML.Tag` (enum)
 - `YAML.Version` (struct)
+
+### YAML_Standard_Library_Integration
+
+- `YAML.Source.Location` (struct)
 
 ## Notice
 
