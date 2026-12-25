@@ -49,6 +49,26 @@ extension `YAML.Parse Tests`.Test.Unit {
         #expect(try Fixture.graph("[&a , !!str , &b : c]") == #"[null, "", {null: "c"}]"#)
     }
 
+    @Test(
+        arguments: [
+            ("[!]", "=VAL <tag:yaml.org,2002:str> :"), ("[!!str]", "=VAL <tag:yaml.org,2002:str> :"),
+            ("[!!str, a]", "=VAL <tag:yaml.org,2002:str> :"), ("{a: !}", "=VAL <tag:yaml.org,2002:str> :"),
+            ("{!}", "=VAL <tag:yaml.org,2002:str> :"), ("[&a]", "=VAL &a :"), ("{a: &a}", "=VAL &a :"),
+            ("[!\n[]]", "+SEQ [] <tag:yaml.org,2002:seq>"), ("[&a\t{}]", "+MAP {} &a"),
+        ]
+    )
+    func `property of an empty node or apart from its content is read by production 161`(
+        source: String,
+        event: String
+    ) throws {
+        #expect(try Fixture.events(source).contains(event))
+    }
+
+    @Test(arguments: [("[&a\"b\"]", "=VAL &a\"b\" :"), ("{&a\"b\" : c}", "=VAL &a\"b\" :"), ("{a: &a\"b\"}", "=VAL &a\"b\" :"), ("[!!str'a']", "=VAL <tag:yaml.org,2002:str'a'> :")])
+    func `quote is a character of a name or a tag by productions 40 and 103`(source: String, event: String) throws {
+        #expect(try Fixture.events(source).contains(event))
+    }
+
     @Test func `stated type has the content the schema gives it`() throws {
         let stream = try YAML.Parse.events("[!!float 1, !!int 0x1F, !!null '', !!bool 'yes']")
         let graph = try YAML.Compose.graph(from: stream)
@@ -72,6 +92,23 @@ extension `YAML.Parse Tests`.Test.`Edge Case` {
         #expect(Fixture.refusal("- !! b\n") == "unexpectedCharacter( ) 1:5")
         #expect(Fixture.refusal("- !a[] b\n") == "unexpectedCharacter([) 1:5")
         #expect(Fixture.refusal("- !a, b\n") == "unexpectedCharacter(,) 1:5")
+    }
+
+    @Test(
+        arguments: ["![]", "![a]", "!{}", "!!seq[]", "!!map{}", "!a[]", "!<x:a>[]", "&a[]", "&a{}", "!a &b[]", "&b !{}"]
+    )
+    func `property directly before a collection throws by productions 96 and 161`(node: String) {
+        for source in ["[\(node)]", "{\(node): b}", "{a: \(node)}", "{? \(node)}", "[\(node): b]", "[a, \(node)]", "- \(node)", node] {
+            #expect(Fixture.refusal(source)?.hasPrefix("unexpectedCharacter(") == true, "\(source)")
+        }
+        #expect(Fixture.refusal("[\(node)]")?.hasSuffix(" 1:\(node.prefix { $0 != "[" && $0 != "{" }.count + 2)") == true)
+    }
+
+    @Test(arguments: ["!\"a\"", "!!str\"a\"", "!a\"b\""])
+    func `tag directly before a quoted scalar throws by productions 40 and 161`(node: String) {
+        for source in ["[\(node)]", "{\(node): b}", "{a: \(node)}", node] {
+            #expect(Fixture.refusal(source)?.hasPrefix("unexpectedCharacter(\") ") == true, "\(source)")
+        }
     }
 
     @Test func `node takes one anchor and one tag, and an alias none`() {

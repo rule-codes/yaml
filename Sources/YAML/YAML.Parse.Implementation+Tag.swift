@@ -12,7 +12,7 @@ extension YAML.Parse.Implementation {
             } else {
                 break
             }
-            guard isPlainEnd(at: 0) || isNameEnd else { throw unexpected() }
+            guard isPlainEnd(at: 0) && peek() != "[" && peek() != "{" || isNameEnd else { throw unexpected() }
             try next(&self)
         }
         return properties
