@@ -41,7 +41,7 @@ extension YAML.Decoder {
         .dataCorrupted(context(description))
     }
 
-    internal func missing(_ key: any CodingKey) -> DecodingError {
+    internal func missing(_ key: some CodingKey) -> DecodingError {
         .keyNotFound(key, context("No value associated with key \(key.stringValue)."))
     }
 

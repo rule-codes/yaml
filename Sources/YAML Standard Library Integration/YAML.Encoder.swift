@@ -25,7 +25,7 @@ extension YAML.Encoder: Swift::Encoder {
 }
 
 extension YAML.Encoder {
-    internal func below(_ node: YAML.Encoder.Node, at key: any CodingKey) -> YAML.Encoder {
+    internal func below(_ node: YAML.Encoder.Node, at key: some CodingKey) -> YAML.Encoder {
         YAML.Encoder(node: node, codingPath: codingPath + [key], context: context)
     }
 
@@ -66,13 +66,8 @@ extension YAML.Encoder {
 }
 
 extension YAML.Encoder {
-    internal static func graph<T: Swift::Encodable>(
-        of value: T,
-        at path: [any CodingKey],
-        context: YAML.Encoder.Context
-    ) throws(EncodingError) -> YAML.Representation.Graph {
-        let node = YAML.Encoder.Node()
-        try YAML.Encoder(node: node, codingPath: path, context: context).encoded(value)
+    internal func graph<T: Swift::Encodable>(of value: T) throws(EncodingError) -> YAML.Representation.Graph {
+        try encoded(value)
         var builder = YAML.Representation.Graph.Builder()
         do throws(YAML.Representation.Graph.Error) {
             let root = try node.build(into: &builder)
@@ -80,7 +75,7 @@ extension YAML.Encoder {
         } catch {
             throw .invalidValue(
                 value,
-                .init(codingPath: path, debugDescription: "The value is not a YAML graph.", underlyingError: error)
+                .init(codingPath: codingPath, debugDescription: "The value is not a YAML graph.", underlyingError: error)
             )
         }
     }

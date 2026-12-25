@@ -8,7 +8,7 @@ extension YAML.Encoder {
 }
 
 extension YAML.Encoder.Keyed {
-    private func child(_ key: any CodingKey) -> YAML.Encoder {
+    private func child(_ key: some CodingKey) -> YAML.Encoder {
         encoder.below(members.node(for: key), at: key)
     }
 }

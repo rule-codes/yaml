@@ -10,7 +10,7 @@ extension YAML.Decoder {
         internal init(
             schema: YAML.Compose.Schema,
             limits: YAML.Limits,
-            userInfo: [CodingUserInfoKey: any Sendable]
+            userInfo: [CodingUserInfoKey: some Sendable]
         ) {
             self.schema = schema
             self.limits = limits

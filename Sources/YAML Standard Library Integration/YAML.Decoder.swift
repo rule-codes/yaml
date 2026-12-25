@@ -43,7 +43,7 @@ extension YAML.Decoder {
 
     internal func below(
         _ child: YAML.Representation.Node.Identifier,
-        at key: any CodingKey
+        at key: some CodingKey
     ) throws(DecodingError) -> YAML.Decoder {
         let below = YAML.Decoder(document: document, node: child, codingPath: codingPath + [key], context: context)
         guard UInt(below.codingPath.count) <= context.limits.depth else {
@@ -104,7 +104,7 @@ extension YAML.Decoder {
         from stream: YAML.Serialization.Stream,
         schema: YAML.Compose.Schema,
         limits: YAML.Limits,
-        userInfo: [CodingUserInfoKey: any Sendable]
+        userInfo: [CodingUserInfoKey: some Sendable]
     ) throws(DecodingError) -> T {
         let documents = try documents(from: stream, schema: schema, limits: limits)
         guard let document = documents.first, documents.count == 1 else {
@@ -124,7 +124,7 @@ extension YAML.Decoder {
         from stream: YAML.Serialization.Stream,
         schema: YAML.Compose.Schema,
         limits: YAML.Limits,
-        userInfo: [CodingUserInfoKey: any Sendable]
+        userInfo: [CodingUserInfoKey: some Sendable]
     ) throws(DecodingError) -> [T] {
         let documents = try documents(from: stream, schema: schema, limits: limits)
         let context = YAML.Decoder.Context(schema: schema, limits: limits, userInfo: userInfo)

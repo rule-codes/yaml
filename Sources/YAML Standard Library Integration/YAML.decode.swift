@@ -8,7 +8,7 @@ extension YAML {
         from text: String,
         schema: YAML.Compose.Schema = .core,
         limits: YAML.Limits = .default,
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(DecodingError) -> T {
         let stream = try YAML.Decoder.stream { () throws(YAML.Parse.Error) in
             try YAML.Parse.events(text, limits: limits)
@@ -21,7 +21,7 @@ extension YAML {
         from bytes: Bytes,
         schema: YAML.Compose.Schema = .core,
         limits: YAML.Limits = .default,
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(DecodingError) -> T {
         let stream = try YAML.Decoder.stream { () throws(YAML.Parse.Error) in
             try YAML.Parse.events(bytes, limits: limits)
@@ -34,7 +34,7 @@ extension YAML {
         from text: String,
         schema: YAML.Compose.Schema = .core,
         limits: YAML.Limits = .default,
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(DecodingError) -> [T] {
         let stream = try YAML.Decoder.stream { () throws(YAML.Parse.Error) in
             try YAML.Parse.events(text, limits: limits)
@@ -47,7 +47,7 @@ extension YAML {
         from bytes: Bytes,
         schema: YAML.Compose.Schema = .core,
         limits: YAML.Limits = .default,
-        userInfo: [CodingUserInfoKey: any Sendable] = [:]
+        userInfo: [CodingUserInfoKey: some Sendable] = [CodingUserInfoKey: Never]()
     ) throws(DecodingError) -> [T] {
         let stream = try YAML.Decoder.stream { () throws(YAML.Parse.Error) in
             try YAML.Parse.events(bytes, limits: limits)
