@@ -5,21 +5,27 @@ extension YAML.Parse {
         private var parser: Implementation
         private var failure: YAML.Parse.Error?
 
-        public init(
-            _ source: String,
-            limits: YAML.Limits = .default,
-            options: Options = .default
-        ) throws(YAML.Parse.Error) {
-            parser = try Implementation(source, limits: limits, options: options)
+        private init(parser: Implementation) {
+            self.parser = parser
         }
+    }
+}
 
-        public init<C: Swift::Collection>(
-            _ bytes: C,
-            limits: YAML.Limits = .default,
-            options: Options = .default
-        ) throws(YAML.Parse.Error) where C.Element == Byte {
-            parser = try Implementation(bytes, limits: limits, options: options)
-        }
+extension YAML.Parse.Documents {
+    public init(
+        _ source: String,
+        limits: YAML.Limits = .default,
+        options: YAML.Parse.Options = .default
+    ) throws(YAML.Parse.Error) {
+        self.init(parser: try YAML.Parse.Implementation(source, limits: limits, options: options))
+    }
+
+    public init<C: Swift::Collection>(
+        _ bytes: C,
+        limits: YAML.Limits = .default,
+        options: YAML.Parse.Options = .default
+    ) throws(YAML.Parse.Error) where C.Element == Byte {
+        self.init(parser: try YAML.Parse.Implementation(bytes, limits: limits, options: options))
     }
 }
 
