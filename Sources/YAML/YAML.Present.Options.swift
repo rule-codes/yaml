@@ -1,25 +1,19 @@
+import Product_Macro
+
 extension YAML.Present {
     // UNFROZEN: a set of options that grows with each choice the presentation leaves open.
+    @Memberwise
     public struct Options: Sendable, Equatable {
+        @Default(2)
         public let indentation: UInt
+        @Default(80)
         public let width: UInt?
+        @Default(Break.lineFeed)
         public let ending: Break
+        @Default(Marker.stated)
         public let start: Marker
+        @Default(Marker.stated)
         public let end: Marker
-
-        public init(
-            indentation: UInt = 2,
-            width: UInt? = 80,
-            ending: Break = .lineFeed,
-            start: Marker = .stated,
-            end: Marker = .stated
-        ) {
-            self.indentation = indentation
-            self.width = width
-            self.ending = ending
-            self.start = start
-            self.end = end
-        }
     }
 }
 

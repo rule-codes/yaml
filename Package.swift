@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "YAML Standard Library Integration", targets: ["YAML Standard Library Integration"]),
     ],
     dependencies: [
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
         .package(
             url: "https://github.com/rule-codes/graph",
             branch: "main"
@@ -49,6 +50,7 @@ let package = Package(
                 .product(name: "Text", package: "text"),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Product Macro", package: "product"),
             ],
             path: "Sources/YAML"
         ),
