@@ -110,9 +110,9 @@ struct `Codable Tests` {
 
         init(from decoder: any Decoder) throws {
             let container = try decoder.singleValueContainer()
-            if let text = try? container.decode(String.self) {
-                self = .leaf(text)
-            } else {
+            do {
+                self = .leaf(try container.decode(String.self))
+            } catch {
                 self = .list(try container.decode([Tree].self))
             }
         }
