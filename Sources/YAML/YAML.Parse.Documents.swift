@@ -3,7 +3,7 @@ public import Byte
 extension YAML.Parse {
     public struct Documents {
         private var parser: Implementation
-        private var failure: Error?
+        private var failure: YAML.Parse.Error?
 
         public init(
             _ source: String,
