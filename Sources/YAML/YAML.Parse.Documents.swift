@@ -1,7 +1,7 @@
 public import Byte
 
 extension YAML.Parse {
-    public struct Documents {
+    public struct Documents: Sendable {
         private var parser: Implementation
         private var failure: YAML.Parse.Error?
 
