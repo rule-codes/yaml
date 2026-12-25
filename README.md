@@ -12,6 +12,22 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `.product(name: "YAML", package: "yaml")`
 - `.product(name: "YAML Standard Library Integration", package: "yaml")`
 
+Module `Either` here has the same name as the one of pointfreeco/swift-prelude; to use both, write:
+
+`.product(name: "Either", package: "swift-prelude", moduleAliases: ["Either": "PointFreeEither"])`
+
+Module `Lazy` here has the same name as the one of guillermomuntaner/Burritos; to use both, write:
+
+`.product(name: "Burritos", package: "Burritos", moduleAliases: ["Lazy": "BurritosLazy"])`
+
+Module `Storage` here has the same name as the one of supabase/supabase-swift; to use both, write:
+
+`.product(name: "Storage", package: "supabase-swift", moduleAliases: ["Storage": "SupabaseStorage"])`
+
+Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; to use both, write:
+
+`.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`
+
 ## Products
 
 - `YAML` (library)
@@ -35,7 +51,13 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `YAML.Compose.Schema` (struct)
 - `YAML.Limits` (struct)
 - `YAML.Parse` (enum)
+- `YAML.Parse.Comment` (enum)
+- `YAML.Parse.Continuation` (enum)
+- `YAML.Parse.Documents` (struct)
 - `YAML.Parse.Error` (enum)
+- `YAML.Parse.Name` (enum)
+- `YAML.Parse.Options` (struct)
+- `YAML.Parse.Verbatim` (enum)
 - `YAML.Present` (enum)
 - `YAML.Present.Break` (enum)
 - `YAML.Present.Error` (enum)
