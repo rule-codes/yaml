@@ -83,13 +83,12 @@ extension YAML.Encoder {
     internal static func text(
         of graphs: [YAML.Representation.Graph],
         value: Any,
-        context: YAML.Encoder.Context,
-        _ serialization: YAML.Serialize.Options,
-        _ presentation: YAML.Present.Options
+        dump: YAML.Dump,
+        context: YAML.Encoder.Context
     ) throws(EncodingError) -> String {
         do {
-            let stream = try YAML.Serialize.stream(from: graphs, limits: context.limits, options: serialization)
-            return try YAML.Present.text(from: stream, limits: context.limits, options: presentation)
+            let stream = try YAML.Serialize.stream(from: graphs, limits: context.limits, options: dump.serialization)
+            return try YAML.Present.text(from: stream, limits: context.limits, options: dump.presentation)
         } catch {
             throw .invalidValue(
                 value,

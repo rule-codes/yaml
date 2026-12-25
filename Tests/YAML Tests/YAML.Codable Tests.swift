@@ -166,12 +166,12 @@ struct `Codable Tests` {
         let value = ["b": [1], "a": [2]]
         let text = try YAML.encode(
             value,
-            serialization: .init(collections: .flow, order: .sorted)
+            dump: .init(serialization: .init(collections: .flow, order: .sorted))
         )
         #expect(text == "{a: [2], b: [1]}\n")
         let indented = try YAML.encode(
             ["a": ["b": 1]],
-            presentation: .init(indentation: 4)
+            dump: .init(presentation: .init(indentation: 4))
         )
         #expect(indented == "a:\n    b: 1\n")
     }
@@ -258,7 +258,7 @@ struct `Codable Tests` {
             none: [:]
         )
         for schema in [YAML.Compose.Schema.core, .json, .failsafe] {
-            let text = try YAML.encode(value, serialization: .init(schema: schema))
+            let text = try YAML.encode(value, dump: .init(serialization: .init(schema: schema)))
             #expect(try YAML.decode(Scalars.self, from: text, schema: schema) == value)
         }
         let bytes = try YAML.encode(value).utf8.map { Byte($0) }
