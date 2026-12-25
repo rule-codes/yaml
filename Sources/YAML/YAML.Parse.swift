@@ -31,7 +31,7 @@ extension YAML.Parse.Implementation {
         options: YAML.Parse.Options
     ) throws(YAML.Parse.Error) where C.Element == Byte {
         guard UInt(bytes.count) <= limits.inputBytes else { throw .inputLimit }
-        let octets = bytes.map(\.underlying)
+        let octets = Array(bytes).map(\.underlying)
         let encoding = Encoding(octets)
         self.init(scalars: try encoding.scalars(octets), encoding: encoding, limits: limits, options: options)
     }

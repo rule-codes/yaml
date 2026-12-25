@@ -78,7 +78,7 @@ extension YAML.Present.Implementation {
             }
     }
 
-    private static func scalars(_ text: String) -> [Unicode.Scalar] {
+    private static func scalars(_ text: String) -> some Swift::Collection<Unicode.Scalar> {
         YAML.Present.Scalar.scalars(of: text)
     }
 

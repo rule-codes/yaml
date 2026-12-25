@@ -121,7 +121,8 @@
         func `Compose.graph(from:schema:limits:) composes a stream`() {
             let stream: YAML.Serialization.Stream
             do throws(YAML.Parse.Error) { stream = try YAML.Parse.events("a") } catch { return }
-            Self.record("YAML.Compose.graph(from:schema:limits:)", expected: 7) {
+            // CEILING: The documents, the builder's nodes and origins, the finished nodes and the graph's storage are each kept in a buffer of their own.
+            Self.record("YAML.Compose.graph(from:schema:limits:)", expected: 8) {
                 do throws(YAML.Compose.Error) {
                     Benchmark.consume(try YAML.Compose.graph(from: stream))
                 } catch {}

@@ -8,10 +8,11 @@ extension YAML.Compose {
         schema: Schema = .core,
         limits: YAML.Limits = .default
     ) throws(YAML.Compose.Error) -> YAML.Representation.Graph {
-        let graphs = try graphs(from: stream, schema: schema, limits: limits)
-        guard let graph = graphs.first else { throw .empty }
-        guard graphs.count == 1 else { throw .severalDocuments }
-        return graph
+        var implementation = Implementation(events: stream.events, schema: schema, limits: limits)
+        let documents = try implementation.compose()
+        guard let document = documents.first else { throw .empty }
+        guard documents.count == 1 else { throw .severalDocuments }
+        return document.graph
     }
 
     public static func graphs(

@@ -3,7 +3,7 @@ extension YAML.Present {
         let scalars: [Unicode.Scalar]
 
         init(_ content: String) {
-            scalars = Self.scalars(of: content)
+            scalars = Array(Self.scalars(of: content))
         }
     }
 }
@@ -11,7 +11,7 @@ extension YAML.Present {
 extension YAML.Present.Scalar {
     private typealias Reader = YAML.Parse.Implementation
 
-    static func scalars(of text: String) -> [Unicode.Scalar] { Array(text.unicodeScalars) }
+    static func scalars(of text: String) -> some Swift::Collection<Unicode.Scalar> { text.unicodeScalars }
 
     func style(
         _ style: YAML.Presentation.Style,

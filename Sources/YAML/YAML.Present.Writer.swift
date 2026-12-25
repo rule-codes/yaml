@@ -65,9 +65,7 @@ extension YAML.Present.Writer {
     }
 
     private mutating func put(_ text: String) {
-        let scalars = YAML.Present.Scalar.scalars(of: text)
-        output.append(contentsOf: scalars)
-        column += scalars.count
+        for scalar in YAML.Present.Scalar.scalars(of: text) { put(scalar) }
     }
 }
 

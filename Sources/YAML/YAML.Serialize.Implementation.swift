@@ -10,12 +10,18 @@ extension YAML.Serialize {
         private let options: Options
         private var shared: Set<Identifier> = []
         private var anchors: [Identifier: YAML.Serialization.Anchor] = [:]
-        private var output: [YAML.Serialization.Event] = []
+        private var output: [YAML.Serialization.Event]
 
-        init(graph: YAML.Representation.Graph, limits: YAML.Limits, options: Options) {
+        init(
+            graph: YAML.Representation.Graph,
+            output: [YAML.Serialization.Event],
+            limits: YAML.Limits,
+            options: Options
+        ) {
             self.graph = graph
             self.limits = limits
             self.options = options
+            self.output = output
         }
     }
 }
@@ -25,13 +31,14 @@ extension YAML.Serialize.Implementation {
 
     static let mark = YAML.Parse.Implementation.Cursor().mark
 
-    mutating func serialize() throws(YAML.Serialize.Error) -> [YAML.Serialization.Event] {
+    consuming func serialize() throws(YAML.Serialize.Error) -> [YAML.Serialization.Event] {
         findShared()
         try serialize(graph.root, depth: 0, isKey: false)
         return output
     }
 
     private mutating func findShared() {
+        if case .scalar = graph.storage[graph.root].kind { return }
         var visited: Set<Identifier> = []
         var pending = [graph.root]
         while let identifier = pending.popLast() {
@@ -44,7 +51,11 @@ extension YAML.Serialize.Implementation {
 
             case .sequence(let children): pending.append(contentsOf: children)
 
-            case .mapping(let entries): pending.append(contentsOf: entries.flatMap { [$0.key, $0.value] })
+            case .mapping(let entries):
+                for entry in entries {
+                    pending.append(entry.key)
+                    pending.append(entry.value)
+                }
             }
         }
     }
