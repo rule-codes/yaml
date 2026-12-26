@@ -284,3 +284,261 @@ extension `Codable Tests` {
         )
     }
 }
+
+extension `Codable Tests` {
+    struct Widths: Codable, Equatable {
+        var flag = true
+        var text = "a"
+        var double = 1.5
+        var float: Float = 2.5
+        var int = -1
+        var int8 = Int8.min
+        var int16 = Int16.min
+        var int32 = Int32.min
+        var int64 = Int64.min
+        var int128 = Int128.min
+        var uint: UInt = 1
+        var uint8 = UInt8.max
+        var uint16 = UInt16.max
+        var uint32 = UInt32.max
+        var uint64 = UInt64.max
+        var uint128 = UInt128.max
+        var list = [1]
+    }
+
+    struct Listed: Codable, Equatable {
+        var widths = Widths()
+
+        init() {}
+
+        init(from decoder: any Decoder) throws {
+            var container = try decoder.unkeyedContainer()
+            #expect(container.codingPath.isEmpty)
+            #expect(container.count == 34)
+            widths.flag = try container.decode(Bool.self)
+            widths.text = try container.decode(String.self)
+            widths.double = try container.decode(Double.self)
+            widths.float = try container.decode(Float.self)
+            widths.int = try container.decode(Int.self)
+            widths.int8 = try container.decode(Int8.self)
+            widths.int16 = try container.decode(Int16.self)
+            widths.int32 = try container.decode(Int32.self)
+            widths.int64 = try container.decode(Int64.self)
+            widths.int128 = try container.decode(Int128.self)
+            widths.uint = try container.decode(UInt.self)
+            widths.uint8 = try container.decode(UInt8.self)
+            widths.uint16 = try container.decode(UInt16.self)
+            widths.uint32 = try container.decode(UInt32.self)
+            widths.uint64 = try container.decode(UInt64.self)
+            widths.uint128 = try container.decode(UInt128.self)
+            widths.list = try container.decode([Int].self)
+
+            func single() throws -> any SingleValueDecodingContainer {
+                try container.superDecoder().singleValueContainer()
+            }
+            let first = try single()
+            #expect(first.codingPath.map(\.stringValue) == ["Index 17"])
+            #expect(try first.decode(Bool.self) == widths.flag)
+            #expect(try single().decode(String.self) == widths.text)
+            #expect(try single().decode(Double.self) == widths.double)
+            #expect(try single().decode(Float.self) == widths.float)
+            #expect(try single().decode(Int.self) == widths.int)
+            #expect(try single().decode(Int8.self) == widths.int8)
+            #expect(try single().decode(Int16.self) == widths.int16)
+            #expect(try single().decode(Int32.self) == widths.int32)
+            #expect(try single().decode(Int64.self) == widths.int64)
+            #expect(try single().decode(Int128.self) == widths.int128)
+            #expect(try single().decode(UInt.self) == widths.uint)
+            #expect(try single().decode(UInt8.self) == widths.uint8)
+            #expect(try single().decode(UInt16.self) == widths.uint16)
+            #expect(try single().decode(UInt32.self) == widths.uint32)
+            #expect(try single().decode(UInt64.self) == widths.uint64)
+            #expect(try single().decode(UInt128.self) == widths.uint128)
+            #expect(try container.decodeNil())
+            #expect(container.isAtEnd)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.unkeyedContainer()
+            #expect(container.codingPath.isEmpty)
+            try container.encode(widths.flag)
+            try container.encode(widths.text)
+            try container.encode(widths.double)
+            try container.encode(widths.float)
+            try container.encode(widths.int)
+            try container.encode(widths.int8)
+            try container.encode(widths.int16)
+            try container.encode(widths.int32)
+            try container.encode(widths.int64)
+            try container.encode(widths.int128)
+            try container.encode(widths.uint)
+            try container.encode(widths.uint8)
+            try container.encode(widths.uint16)
+            try container.encode(widths.uint32)
+            try container.encode(widths.uint64)
+            try container.encode(widths.uint128)
+            try container.encode(widths.list)
+
+            func single() -> any SingleValueEncodingContainer {
+                container.superEncoder().singleValueContainer()
+            }
+            var value = single()
+            #expect(value.codingPath.map(\.stringValue) == ["Index 17"])
+            try value.encode(widths.flag)
+            value = single()
+            try value.encode(widths.text)
+            value = single()
+            try value.encode(widths.double)
+            value = single()
+            try value.encode(widths.float)
+            value = single()
+            try value.encode(widths.int)
+            value = single()
+            try value.encode(widths.int8)
+            value = single()
+            try value.encode(widths.int16)
+            value = single()
+            try value.encode(widths.int32)
+            value = single()
+            try value.encode(widths.int64)
+            value = single()
+            try value.encode(widths.int128)
+            value = single()
+            try value.encode(widths.uint)
+            value = single()
+            try value.encode(widths.uint8)
+            value = single()
+            try value.encode(widths.uint16)
+            value = single()
+            try value.encode(widths.uint32)
+            value = single()
+            try value.encode(widths.uint64)
+            value = single()
+            try value.encode(widths.uint128)
+            #expect(container.count == 33)
+            try container.encodeNil()
+        }
+    }
+
+    @Test func `every width is kept by a mapping, a sequence and a single value`() throws {
+        #expect(try YAML.decode(Widths.self, from: YAML.encode(Widths())) == Widths())
+        #expect(try YAML.decode(Listed.self, from: YAML.encode(Listed())) == Listed())
+    }
+
+    static let mark = CodingUserInfoKey(rawValue: "mark")!
+
+    enum Field: String, CodingKey { case empty, inner, rows, above, other }
+
+    struct Nested: Codable {
+        init() {}
+
+        init(from decoder: any Decoder) throws {
+            #expect(decoder.userInfo[`Codable Tests`.mark] as? String == "read")
+            let container = try decoder.container(keyedBy: Field.self)
+            #expect(container.codingPath.isEmpty)
+            #expect(Set(container.allKeys.map(\.stringValue)) == ["empty", "inner", "rows", "above"])
+            #expect(try container.decodeNil(forKey: .empty))
+            let inner = try container.nestedContainer(keyedBy: Field.self, forKey: .inner)
+            #expect(inner.codingPath.map(\.stringValue) == ["inner"])
+            var rows = try container.nestedUnkeyedContainer(forKey: .rows)
+            #expect(try rows.decodeNil())
+            #expect(try !rows.decodeNil())
+            let keyed = try rows.nestedContainer(keyedBy: Field.self)
+            #expect(try keyed.decode(Int.self, forKey: .other) == 1)
+            var deeper = try rows.nestedUnkeyedContainer()
+            #expect(try deeper.decode(Int.self) == 2)
+            #expect(throws: DecodingError.self) { try deeper.decode(Int.self) }
+            #expect(try container.superDecoder().singleValueContainer().decode(Int.self) == 3)
+            #expect(try container.superDecoder(forKey: .above).singleValueContainer().decode(Int.self) == 4)
+            #expect(throws: DecodingError.self) { try container.decode(Int.self, forKey: .other) }
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            #expect(encoder.userInfo[`Codable Tests`.mark] as? String == "write")
+            var container = encoder.container(keyedBy: Field.self)
+            #expect(container.codingPath.isEmpty)
+            try container.encodeNil(forKey: .empty)
+            var inner = container.nestedContainer(keyedBy: Field.self, forKey: .inner)
+            try inner.encode(0, forKey: .other)
+            var rows = container.nestedUnkeyedContainer(forKey: .rows)
+            try rows.encodeNil()
+            var keyed = rows.nestedContainer(keyedBy: Field.self)
+            try keyed.encode(1, forKey: .other)
+            var deeper = rows.nestedUnkeyedContainer()
+            try deeper.encode(2)
+            var parent = container.superEncoder().singleValueContainer()
+            try parent.encode(3)
+            var above = container.superEncoder(forKey: .above).singleValueContainer()
+            try above.encode(4)
+        }
+    }
+
+    @Test func `nested containers, parents and the user info`() throws {
+        let text = try YAML.encode(Nested(), userInfo: [Self.mark: "write"])
+        _ = try YAML.decode(Nested.self, from: text, userInfo: [Self.mark: "read"])
+    }
+
+    struct Numbered: Codable {
+        enum Field: Int, CodingKey { case answer = 26 }
+
+        var value = "b"
+
+        init() {}
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: Field.self)
+            #expect(container.allKeys == [.answer])
+            value = try container.decode(String.self, forKey: .answer)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: Field.self)
+            try container.encode(value, forKey: .answer)
+        }
+    }
+
+    struct Rebuilt: Decodable {
+        init(from decoder: any Decoder) throws {
+            let key = try #require(decoder.codingPath.last)
+            let made = type(of: key).init(intValue: 7)
+            #expect(made?.stringValue == "7")
+            #expect(made?.intValue == 7)
+        }
+    }
+
+    @Test func `a key is found by its number`() throws {
+        #expect(try YAML.encode(Numbered()) == "26: b\n")
+        #expect(try YAML.decode(Numbered.self, from: "0x1A: c\n").value == "c")
+        #expect(try YAML.decode([Rebuilt].self, from: "[a]").count == 1)
+    }
+
+    struct Failing: Decodable {
+        init(from decoder: any Decoder) throws {
+            let kind = try decoder.singleValueContainer().decode(String.self)
+            let context = DecodingError.Context(codingPath: decoder.codingPath, debugDescription: kind)
+            switch kind {
+            case "mismatch": throw DecodingError.typeMismatch(Int.self, context)
+            case "value": throw DecodingError.valueNotFound(Int.self, context)
+            default: throw DecodingError.keyNotFound(Field.other, context)
+            }
+        }
+    }
+
+    @Test func `an error of the type itself is placed in the text`() throws {
+        for kind in ["mismatch", "value", "key"] {
+            let error = #expect(throws: DecodingError.self) { try YAML.decode(Failing.self, from: kind) }
+            let context: DecodingError.Context? =
+                switch error {
+                case .typeMismatch(_, let context), .valueNotFound(_, let context), .keyNotFound(_, let context): context
+
+                default: nil
+                }
+            #expect(context?.underlyingError as? YAML.Source.Location == .init(line: 1, column: 1))
+        }
+    }
+
+    @Test func `documents are read from bytes`() throws {
+        let bytes = "1\n---\n2\n".utf8.map { Byte($0) }
+        #expect(try YAML.decode(documents: Int.self, from: bytes) == [1, 2])
+    }
+}
