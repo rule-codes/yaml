@@ -3,15 +3,14 @@ internal import Lexer
 extension YAML.Parse {
     struct Implementation {
         let scalars: [Unicode.Scalar]
-        let encoding: Encoding
         let limits: YAML.Limits
         let options: YAML.Parse.Options
-        var cursor = Cursor()
+        var cursor: Cursor
         var flow = 0
         var floor = -1
         var isDelimited = false
         var isOpen = true
-        var released = 0
+        var room: UInt
         var handles: [String: String] = [:]
         var output: [YAML.Serialization.Event] = []
 
@@ -22,9 +21,10 @@ extension YAML.Parse {
             options: YAML.Parse.Options
         ) {
             self.scalars = scalars
-            self.encoding = encoding
+            cursor = Cursor(encoding)
             self.limits = limits
             self.options = options
+            room = limits.events
         }
     }
 }
@@ -38,7 +38,8 @@ extension YAML.Parse.Implementation {
         _ event: YAML.Serialization.Event,
         at index: Int
     ) throws(YAML.Parse.Error) {
-        guard UInt(released + output.count) < limits.events else { throw .eventLimit }
+        guard room > 0 else { throw .eventLimit }
+        room -= 1
         output.insert(event, at: index)
     }
 

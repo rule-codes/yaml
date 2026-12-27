@@ -11,7 +11,12 @@ extension YAML.Present {
         guard (1...9).contains(options.indentation) else {
             throw .invalidIndentation(options.indentation)
         }
-        var implementation = Implementation(events: stream.events, limits: limits, options: options)
+        var implementation = Implementation(
+            events: stream.events,
+            limits: limits,
+            indentation: Int(options.indentation),
+            options: options
+        )
         return try implementation.present()
     }
 }

@@ -2,6 +2,24 @@ internal import Lexer
 internal import YAML
 
 extension YAML.Decoder {
+    private static func mismatched(_ type: Any.Type, _ context: DecodingError.Context) -> DecodingError {
+        .typeMismatch(type, context)
+    }
+
+    internal static func absent(_ type: Any.Type, _ context: DecodingError.Context) -> DecodingError {
+        .valueNotFound(type, context)
+    }
+
+    private static func unkeyed(_ key: some CodingKey, _ context: DecodingError.Context) -> DecodingError {
+        .keyNotFound(key, context)
+    }
+
+    internal static func corrupted(_ context: DecodingError.Context) -> DecodingError {
+        .dataCorrupted(context)
+    }
+}
+
+extension YAML.Decoder {
     private var location: YAML.Source.Location { .init(origin.mark) }
 
     private func context(_ description: String) -> DecodingError.Context {
@@ -33,16 +51,16 @@ extension YAML.Decoder {
 
     internal func mismatch<T>(_ type: T.Type) -> DecodingError {
         let context = context("Expected to decode \(type) but found \(found) instead.")
-        if content.tag == .null { return .valueNotFound(type, context) }
-        return .typeMismatch(type, context)
+        if content.tag == .null { return Self.absent(type, context) }
+        return Self.mismatched(type, context)
     }
 
     internal func corrupt(_ description: String) -> DecodingError {
-        .dataCorrupted(context(description))
+        Self.corrupted(context(description))
     }
 
     internal func missing(_ key: some CodingKey) -> DecodingError {
-        .keyNotFound(key, context("No value associated with key \(key.stringValue)."))
+        Self.unkeyed(key, context("No value associated with key \(key.stringValue)."))
     }
 
     internal func located(_ error: DecodingError) -> DecodingError {
@@ -54,21 +72,18 @@ extension YAML.Decoder {
                 underlyingError: location
             )
         }
-        switch error {
-        case .typeMismatch(let type, let context):
-            return placed(context).map { .typeMismatch(type, $0) } ?? error
-
-        case .valueNotFound(let type, let context):
-            return placed(context).map { .valueNotFound(type, $0) } ?? error
-
-        case .keyNotFound(let key, let context):
-            return placed(context).map { .keyNotFound(key, $0) } ?? error
-
-        case .dataCorrupted(let context):
-            return placed(context).map { .dataCorrupted($0) } ?? error
-
-        @unknown default:
-            return error
+        if case .typeMismatch(let type, let context) = error, let context = placed(context) {
+            return Self.mismatched(type, context)
         }
+        if case .valueNotFound(let type, let context) = error, let context = placed(context) {
+            return Self.absent(type, context)
+        }
+        if case .keyNotFound(let key, let context) = error, let context = placed(context) {
+            return Self.unkeyed(key, context)
+        }
+        if case .dataCorrupted(let context) = error, let context = placed(context) {
+            return Self.corrupted(context)
+        }
+        return error
     }
 }

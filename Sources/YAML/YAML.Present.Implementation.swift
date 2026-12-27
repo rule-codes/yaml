@@ -3,15 +3,17 @@ extension YAML.Present {
         let events: [YAML.Serialization.Event]
         let limits: YAML.Limits
         let options: Options
+        let indentation: Int
         var writer: Writer
         var position = 0
         var handles: [String: String] = [:]
         var anchors: Set<YAML.Serialization.Anchor> = []
 
-        init(events: [YAML.Serialization.Event], limits: YAML.Limits, options: Options) {
+        init(events: [YAML.Serialization.Event], limits: YAML.Limits, indentation: Int, options: Options) {
             self.events = events
             self.limits = limits
             self.options = options
+            self.indentation = indentation
             writer = Writer(options)
         }
     }
@@ -20,10 +22,10 @@ extension YAML.Present {
 extension YAML.Present.Implementation {
     mutating func present() throws(YAML.Present.Error) -> String {
         guard case .streamStart = try event() else { throw unexpected }
-        position += 1
+        step()
         var isClosed = true
         while case .documentStart(let explicit, let directives, _) = try event() {
-            position += 1
+            step()
             if !directives.isEmpty, !isClosed {
                 writer.write("...")
                 writer.breakLine()
@@ -37,7 +39,7 @@ extension YAML.Present.Implementation {
             anchors.removeAll()
             try presentNode(.init(parent: -1, depth: 0, isInline: writer.column == 0))
             guard case .documentEnd(let explicit, _) = try event() else { throw unexpected }
-            position += 1
+            step()
             writer.startLine(at: 0)
             isClosed = explicit || options.end == .always
             if isClosed {
@@ -46,15 +48,18 @@ extension YAML.Present.Implementation {
             }
         }
         guard case .streamEnd = try event() else { throw unexpected }
-        position += 1
+        step()
         guard position == events.count else { throw unexpected }
         return String(writer.output)
     }
 
     func event(after count: Int = 0) throws(YAML.Present.Error) -> YAML.Serialization.Event {
-        guard position + count < events.count else { throw .unexpectedEnd }
-        return events[position + count]
+        let index = position + count
+        guard index >= 0, index < events.count else { throw .unexpectedEnd }
+        return events[index]
     }
+
+    mutating func step() { position += 1 }
 
     var unexpected: YAML.Present.Error { .unexpectedEvent(index: position) }
 

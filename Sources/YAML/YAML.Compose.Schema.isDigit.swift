@@ -89,7 +89,7 @@ extension YAML.Compose.Schema {
     }
 
     private static func isDigit(_ byte: UInt8) -> Bool {
-        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+        UInt8(ascii: "0") <= byte && byte <= UInt8(ascii: "9")
     }
 
     private static func digits(_ rest: inout ArraySlice<UInt8>) -> Int {

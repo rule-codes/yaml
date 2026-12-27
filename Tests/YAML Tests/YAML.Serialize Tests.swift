@@ -10,6 +10,18 @@ struct `YAML.Serialize Tests` {
         #expect(try Fixture.composed(text) == graph)
     }
 
+    @Test func `node used twice below a key or a value of a mapping gets an anchor`() throws {
+        #expect(try Fixture.written(Fixture.composed("? [&x a, *x]\n: b\n")) == "? - &a1 a\n  - *a1\n: b\n")
+        #expect(try Fixture.written(Fixture.composed("b: [&x a, *x]\n")) == "b:\n  - &a1 a\n  - *a1\n")
+    }
+
+    @Test func `null without text is written as null`() throws {
+        var builder = YAML.Representation.Graph.Builder()
+        let root = builder.reserve()
+        try builder.define(root, as: .init(tag: .null, kind: .scalar("")))
+        #expect(try Fixture.written(builder.finalize(root: root), .init(schema: .json)) == "null\n")
+    }
+
     @Test func `cycle is closed by an alias`() throws {
         let graph = try Fixture.composed("&x\na: [*x]\n? *x\n: b\n")
         let text = try Fixture.written(graph)

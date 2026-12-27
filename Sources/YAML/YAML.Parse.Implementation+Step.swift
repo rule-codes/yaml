@@ -13,7 +13,7 @@ extension YAML.Parse.Implementation {
                 advance()
                 steps.append(.sequenceNext(indent: indent, depth: depth))
                 steps.append(
-                    .block(.init(parent: indent, depth: depth + 1, inline: true, compact: false))
+                    .block(.init(parent: indent, depth: try deeper(depth), inline: true, compact: false))
                 )
 
             case .sequenceNext(let indent, let depth):
@@ -32,11 +32,11 @@ extension YAML.Parse.Implementation {
                     throw unexpected()
                 }
                 try checkKey(candidate)
-                appendValue(indent: indent, depth: depth, inline: false, steps: &steps)
+                try appendValue(indent: indent, depth: depth, inline: false, steps: &steps)
 
             case .mappingValue(let indent, let depth):
                 if try isAtEntry(indent: indent), isIndicator(":") {
-                    appendValue(indent: indent, depth: depth, inline: true, steps: &steps)
+                    try appendValue(indent: indent, depth: depth, inline: true, steps: &steps)
                 } else {
                     try scalar("", .init(), style: .plain, mark: mark)
                     steps.append(.mappingNext(indent: indent, depth: depth))
@@ -52,8 +52,8 @@ extension YAML.Parse.Implementation {
             case .content(let properties, let depth):
                 try parseContent(properties, depth: depth, steps: &steps)
 
-            default:
-                try parseFlow(step, steps: &steps)
+            case .flow(let flow):
+                try parseFlow(flow, steps: &steps)
             }
         }
     }
@@ -71,16 +71,21 @@ extension YAML.Parse.Implementation {
         }
     }
 
+    func deeper(_ depth: UInt) throws(YAML.Parse.Error) -> UInt {
+        guard let below = limits.depth(below: depth) else { throw .depthLimit }
+        return below
+    }
+
     private mutating func appendValue(
         indent: Int,
-        depth: Int,
+        depth: UInt,
         inline: Bool,
         steps: inout [Step]
-    ) {
+    ) throws(YAML.Parse.Error) {
         advance()
         steps.append(.mappingNext(indent: indent, depth: depth))
         steps.append(
-            .block(.init(parent: indent, depth: depth + 1, inline: inline, compact: true))
+            .block(.init(parent: indent, depth: try deeper(depth), inline: inline, compact: true))
         )
     }
 
@@ -88,7 +93,6 @@ extension YAML.Parse.Implementation {
         _ block: Block,
         steps: inout [Step]
     ) throws(YAML.Parse.Error) {
-        guard UInt(block.depth) <= limits.depth else { throw .depthLimit }
         var block = block
         skipInline()
         if isAtLineEnd {
@@ -153,13 +157,12 @@ extension YAML.Parse.Implementation {
         }
         guard block.inline, cursor.line == candidate.start.line else { throw unexpected() }
         guard !candidate.tabbed else { throw .tabIndentation(candidate.start.mark) }
-        guard UInt(block.depth + 1) <= limits.depth else { throw .depthLimit }
         try checkKey(candidate)
         try insert(
             Self.mapping(block.properties, style: .block, mark: candidate.start.mark),
             at: candidate.index
         )
-        appendValue(
+        try appendValue(
             indent: candidate.start.column,
             depth: block.depth,
             inline: false,
@@ -169,14 +172,14 @@ extension YAML.Parse.Implementation {
 
     private mutating func parseEntry(
         indent: Int,
-        depth: Int,
+        depth: UInt,
         steps: inout [Step]
     ) throws(YAML.Parse.Error) {
         if isIndicator("?") {
             advance()
             steps.append(.mappingValue(indent: indent, depth: depth))
             steps.append(
-                .block(.init(parent: indent, depth: depth + 1, inline: true, compact: true))
+                .block(.init(parent: indent, depth: try deeper(depth), inline: true, compact: true))
             )
             return
         }
@@ -186,28 +189,27 @@ extension YAML.Parse.Implementation {
             parser.skipInline()
         }
         steps.append(.mappingKeyEnd(candidate, indent: indent, depth: depth))
-        steps.append(.content(properties, depth: depth + 1))
+        steps.append(.content(properties, depth: try deeper(depth)))
     }
 
     private mutating func parseContent(
         _ properties: Properties,
-        depth: Int,
+        depth: UInt,
         steps: inout [Step]
     ) throws(YAML.Parse.Error) {
-        guard UInt(depth) <= limits.depth else { throw .depthLimit }
         guard let scalar = peek() else { throw unexpected() }
         switch scalar {
         case "[":
             try append(Self.sequence(properties, style: .flow, mark: mark))
             advance()
             flow += 1
-            steps.append(.flowItem(depth: depth))
+            steps.append(.flow(.item(depth: depth)))
 
         case "{":
             try append(Self.mapping(properties, style: .flow, mark: mark))
             advance()
             flow += 1
-            steps.append(.flowEntry(depth: depth))
+            steps.append(.flow(.entry(depth: depth)))
 
         case "\"", "'":
             try parseQuoted(scalar, properties)

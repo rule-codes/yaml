@@ -4,15 +4,20 @@ extension YAML.Decoder {
     internal struct Unkeyed {
         internal let decoder: YAML.Decoder
         internal let children: [YAML.Representation.Node.Identifier]
-        internal var currentIndex: Int = 0
+        internal private(set) var currentIndex: Int = 0
+
+        internal init(decoder: YAML.Decoder, children: [YAML.Representation.Node.Identifier]) {
+            self.decoder = decoder
+            self.children = children
+        }
     }
 }
 
 extension YAML.Decoder.Unkeyed {
     private func next<T>(_ type: T.Type) throws(DecodingError) -> YAML.Decoder {
         let key = YAML.Key(index: currentIndex)
-        guard !isAtEnd else {
-            throw .valueNotFound(
+        guard currentIndex < children.count else {
+            throw YAML.Decoder.absent(
                 type,
                 .init(
                     codingPath: codingPath + [key],

@@ -74,6 +74,21 @@ extension `YAML.Parse Tests`.Test.Encoding {
         }
     }
 
+    @Test func `offset counts two or four octets for a character of UTF-16`() {
+        #expect(Self.offset("\u{FFFD}\n@") == 8)
+        #expect(Self.offset("\u{10000}\n@") == 10)
+    }
+
+    private static func offset(_ text: String) -> Int? {
+        do throws(YAML.Parse.Error) {
+            _ = try YAML.Parse.events(Self.bytes("- " + text, .utf16big))
+            return nil
+        } catch {
+            guard case .trailingContent(let position) = error else { return nil }
+            return Int(bitPattern: position.offset)
+        }
+    }
+
     @Test func `octets that are no text of the encoding throw at their place`() {
         for octets: [UInt8] in [
             [0x61, 0x0A, 0x62, 0xFF],

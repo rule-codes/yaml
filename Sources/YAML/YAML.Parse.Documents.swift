@@ -47,7 +47,6 @@ extension YAML.Parse.Documents {
 extension YAML.Parse.Implementation {
     fileprivate mutating func release() -> [YAML.Serialization.Event] {
         defer { output = [] }
-        released += output.count
         return output
     }
 }

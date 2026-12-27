@@ -33,8 +33,7 @@ extension YAML.Decoder: Swift::Decoder {
 
 extension YAML.Decoder {
     internal var content: YAML.Representation.Node {
-        guard let found = document.graph[node] else { preconditionFailure("a graph without its node") }
-        return found
+        document.graph.node(at: node)
     }
 
     internal var origin: YAML.Compose.Origin {
@@ -53,11 +52,11 @@ extension YAML.Decoder {
         return below
     }
 
-    internal func spend(_ count: Int) throws(DecodingError) {
-        context.visited += UInt(count)
-        guard context.visited <= context.limits.nodes else {
+    internal func spend(_ count: UInt) throws(DecodingError) {
+        guard let visited = YAML.Limits.total(context.visited, adding: count, within: context.limits.nodes) else {
             throw corrupt("The text stands for more than \(context.limits.nodes) nodes.")
         }
+        context.visited = visited
     }
 }
 
@@ -90,7 +89,7 @@ extension YAML.Decoder {
         underlying: any Swift::Error
     ) -> DecodingError {
         let location = position.map(YAML.Source.Location.init)
-        return .dataCorrupted(
+        return corrupted(
             .init(
                 codingPath: [],
                 debugDescription: location.map { "\(description) (\($0))" } ?? description,
@@ -108,7 +107,7 @@ extension YAML.Decoder {
     ) throws(DecodingError) -> T {
         let documents = try documents(from: stream, schema: schema, limits: limits)
         guard let document = documents.first, documents.count == 1 else {
-            throw .dataCorrupted(
+            throw corrupted(
                 .init(
                     codingPath: [],
                     debugDescription: "Expected one document but the text holds \(documents.count)."
@@ -162,7 +161,7 @@ extension YAML.Decoder {
             throw located(error)
         } catch {
             throw located(
-                .dataCorrupted(
+                Self.corrupted(
                     .init(
                         codingPath: codingPath,
                         debugDescription:

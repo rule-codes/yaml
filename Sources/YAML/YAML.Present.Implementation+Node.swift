@@ -1,6 +1,5 @@
 extension YAML.Present.Implementation {
     mutating func presentNode(_ place: Place) throws(YAML.Present.Error) {
-        guard UInt(place.depth) <= limits.depth else { throw .depthLimit }
         switch try event() {
         case .alias(let anchor, _):
             guard anchors.contains(anchor) else { throw .undefinedAnchor(anchor) }
@@ -12,32 +11,37 @@ extension YAML.Present.Implementation {
         case .sequenceStart(let anchor, let tag, let style, _):
             let isFlow = try isFlow(style, place)
             try presentProperties(anchor, tag)
-            position += 1
+            step()
             if isFlow {
                 try presentFlowSequence(place)
             } else {
                 let indent = startBlock(place, isNamed: anchor != nil || tag != .nonSpecific)
-                try presentSequence(at: indent, depth: place.depth + 1)
+                try presentSequence(at: indent, depth: deeper(place))
             }
 
         case .mappingStart(let anchor, let tag, let style, _):
             let isFlow = try isFlow(style, place)
             try presentProperties(anchor, tag)
-            position += 1
+            step()
             if isFlow {
                 try presentFlowMapping(place)
             } else {
                 let indent = startBlock(place, isNamed: anchor != nil || tag != .nonSpecific)
-                try presentMapping(at: indent, depth: place.depth + 1)
+                try presentMapping(at: indent, depth: deeper(place))
             }
 
         default:
             throw unexpected
         }
-        position += 1
+        step()
     }
 
-    func indentation(in place: Place) -> Int { max(place.parent, 0) + Int(options.indentation) }
+    func deeper(_ place: Place) throws(YAML.Present.Error) -> UInt {
+        guard let below = limits.depth(below: place.depth) else { throw .depthLimit }
+        return below
+    }
+
+    func indentation(in place: Place, by width: Int) -> Int { max(place.parent, 0) + width }
 
     private func isFlow(
         _ style: YAML.Presentation.Style,
@@ -69,15 +73,14 @@ extension YAML.Present.Implementation {
 extension YAML.Present.Implementation {
     private mutating func startBlock(_ place: Place, isNamed: Bool) -> Int {
         let isInline = place.isInline && !isNamed
-        let indent =
-            if place.parent < 0 { 0 } else if isInline { place.parent + 2 } else { indentation(in: place) }
+        let indent = place.parent < 0 ? 0 : indentation(in: place, by: isInline ? 2 : indentation)
         if !isInline { writer.startLine(at: indent) }
         return indent
     }
 
     private mutating func presentSequence(
         at indent: Int,
-        depth: Int
+        depth: UInt
     ) throws(YAML.Present.Error) {
         var isFirst = true
         while try !isSequenceEnd() {
@@ -90,7 +93,7 @@ extension YAML.Present.Implementation {
 
     private mutating func presentMapping(
         at indent: Int,
-        depth: Int
+        depth: UInt
     ) throws(YAML.Present.Error) {
         var isFirst = true
         while try !isMappingEnd() {
@@ -112,22 +115,19 @@ extension YAML.Present.Implementation {
         writer.separate()
         guard try isImplicit() else { return false }
         let start = position
-        let column = writer.column
-        var output = String.UnicodeScalarView()
-        swap(&output, &writer.output)
-        writer.isOneLine = true
+        let first = try event()
+        var key = YAML.Present.Writer(options)
+        key.isOneLine = true
+        swap(&key, &writer)
         var place = place
         place.isKey = true
         try presentNode(place)
-        writer.isOneLine = false
-        swap(&output, &writer.output)
-        if writer.column - column < Self.reach {
-            if case .alias = events[start] { writer.isSpaced = true }
-            writer.output.append(contentsOf: output)
+        swap(&key, &writer)
+        if key.column < Self.reach {
+            writer.append(key)
+            if case .alias = first { writer.isSpaced = true }
             return true
         }
-        writer.column = column
-        writer.isSpaced = false
         position = start
         return false
     }
@@ -136,29 +136,30 @@ extension YAML.Present.Implementation {
 
     private func isImplicit() throws(YAML.Present.Error) -> Bool {
         var depth = 0
-        var length = 0
+        var room = Self.reach
         var index = 0
         repeat {
+            var count = 0
             switch try event(after: index) {
             case .scalar(let content, _, _, let style, _):
                 let chosen = YAML.Present.Scalar(content).style(style, isFlow: depth > 0, isKey: true)
                 if chosen == .literal || chosen == .folded { return false }
                 if chosen != .doubleQuoted, content.utf8.contains(UInt8(ascii: "\n")) { return false }
-                length += content.utf8.count
+                count = content.utf8.count
 
             case .sequenceStart(_, _, let style, _), .mappingStart(_, _, let style, _):
                 if depth == 0, style == .block, try !isEnd(after: index + 1) { return false }
                 depth += 1
 
             case .sequenceEnd, .mappingEnd:
-                depth -= 1
+                if depth > 0 { depth -= 1 }
 
             default:
                 break
             }
             index += 1
-            length += 1
-            if length > Self.reach { return false }
+            guard count < room else { return false }
+            room -= count + 1
         } while depth > 0
         return true
     }
@@ -167,34 +168,33 @@ extension YAML.Present.Implementation {
 extension YAML.Present.Implementation {
     private mutating func presentFlowSequence(_ place: Place) throws(YAML.Present.Error) {
         writer.write("[")
-        let inner = Place(parent: place.parent, depth: place.depth + 1, isFlow: true, isItem: true)
         var isFirst = true
         while try !isSequenceEnd() {
             if !isFirst { separateFlow(place) }
             isFirst = false
-            try presentNode(inner)
+            try presentNode(.init(parent: place.parent, depth: deeper(place), isFlow: true, isItem: true))
         }
         writer.write("]")
     }
 
     private mutating func presentFlowMapping(_ place: Place) throws(YAML.Present.Error) {
         writer.write("{")
-        let inner = Place(parent: place.parent, depth: place.depth + 1, isFlow: true)
         var isFirst = true
         while try !isMappingEnd() {
             if !isFirst { separateFlow(place) }
             isFirst = false
             let key = try event()
-            try presentNode(.init(parent: place.parent, depth: inner.depth, isFlow: true, isKey: true))
+            let depth = try deeper(place)
+            try presentNode(.init(parent: place.parent, depth: depth, isFlow: true, isKey: true))
             if case .alias = key { writer.isSpaced = true }
             writer.indicate(":")
-            try presentNode(inner)
+            try presentNode(.init(parent: place.parent, depth: depth, isFlow: true))
         }
         writer.write("}")
     }
 
     private mutating func separateFlow(_ place: Place) {
         writer.indicate(",")
-        if writer.isFull { writer.startLine(at: indentation(in: place)) }
+        if writer.isFull { writer.startLine(at: indentation(in: place, by: indentation)) }
     }
 }

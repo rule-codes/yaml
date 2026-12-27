@@ -37,16 +37,18 @@ extension YAML.Present.Scalar {
     private var isPrintable: Bool { scalars.allSatisfy { Reader.isPrintable($0) && $0 != "\r" } }
 
     private var isQuotable: Bool {
-        isPrintable
-            && scalars.indices.allSatisfy { index in
-                scalars[index] != "\n" || !isBlank(at: index - 1) && !isBlank(at: index + 1)
-            }
+        guard isPrintable else { return false }
+        for index in scalars.indices where scalars[index] == "\n" {
+            if isBlank(at: index - 1) || isBlank(at: index + 1) { return false }
+        }
+        return true
     }
 
     private func isPlain(isFlow: Bool, isKey: Bool) -> Bool {
         func isEnd(_ index: Int) -> Bool {
             if isKey, index == scalars.count { return false }
-            return isSeparator(at: index) || isFlow && Reader.isFlowIndicator(scalars[index])
+            guard let scalar = scalar(at: index) else { return true }
+            return Self.isSeparator(scalar) || isFlow && Reader.isFlowIndicator(scalar)
         }
         guard let first = scalars.first, let last = scalars.last, isQuotable, !isMarker,
             !Self.isSeparator(first), !Self.isSeparator(last)
@@ -63,17 +65,20 @@ extension YAML.Present.Scalar {
         default:
             break
         }
-        return scalars.indices.allSatisfy { index in
-            switch scalars[index] {
-            case ":": !isEnd(index + 1)
+        for index in scalars.indices {
+            let isPlain =
+                switch scalars[index] {
+                case ":": !isEnd(index + 1)
 
-            case "#": !isSeparator(at: index - 1)
+                case "#": !isSeparator(at: index - 1)
 
-            case ",", "[", "]", "{", "}": !isFlow
+                case ",", "[", "]", "{", "}": !isFlow
 
-            default: true
-            }
+                default: true
+                }
+            if !isPlain { return false }
         }
+        return true
     }
 
     private var isMarker: Bool {
@@ -82,14 +87,18 @@ extension YAML.Present.Scalar {
     }
 
     func isBlank(at index: Int) -> Bool {
-        scalars.indices.contains(index) && Reader.isBlank(scalars[index])
+        scalar(at: index).map(Reader.isBlank) ?? false
     }
 
     func isSeparator(at index: Int) -> Bool {
-        !scalars.indices.contains(index) || Self.isSeparator(scalars[index])
+        scalar(at: index).map(Self.isSeparator) ?? true
     }
 
-    private static func isSeparator(_ scalar: Unicode.Scalar) -> Bool {
+    private func scalar(at index: Int) -> Unicode.Scalar? {
+        index >= 0 && index < scalars.count ? scalars[index] : nil
+    }
+
+    static func isSeparator(_ scalar: Unicode.Scalar) -> Bool {
         Reader.isBlank(scalar) || Reader.isBreak(scalar)
     }
 }
@@ -116,7 +125,6 @@ extension YAML.Present.Scalar {
         guard !Reader.isPrintable(scalar) else { return nil }
         let digits = String(scalar.value, radix: 16, uppercase: true)
         let isShort = scalar.value <= 0xFF
-        return (isShort ? "\\x" : "\\u")
-            + String(repeating: "0", count: (isShort ? 2 : 4) - digits.utf8.count) + digits
+        return (isShort ? "\\x" : "\\u") + ("000" + digits).suffix(isShort ? 2 : 4)
     }
 }

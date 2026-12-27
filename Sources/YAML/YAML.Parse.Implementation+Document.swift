@@ -8,19 +8,15 @@ extension YAML.Parse.Implementation {
     }
 
     mutating func parseNext() throws(YAML.Parse.Error) -> Bool {
-        while true {
+        try skipPrefix()
+        while isMarker(".") {
+            skipMarker()
+            isOpen = true
             try skipPrefix()
-            if isMarker(".") {
-                advance(3)
-                try nextLine()
-                isOpen = true
-            } else if isAtEnd {
-                return false
-            } else {
-                isOpen = try parseDocument()
-                return true
-            }
         }
+        guard !isAtEnd else { return false }
+        isOpen = try parseDocument()
+        return true
     }
 
     private mutating func skipPrefix() throws(YAML.Parse.Error) {
@@ -35,12 +31,12 @@ extension YAML.Parse.Implementation {
         guard explicit || directives.isEmpty else { throw unexpected() }
         guard explicit || isOpen else { throw .trailingContent(mark) }
         try append(.documentStart(explicit: explicit, directives: directives, mark: mark))
-        if explicit { advance(3) }
+        if explicit { skipMarker() }
         try parse(.block(.init(parent: -1, depth: 0, inline: !explicit, compact: false)))
         try skipPrefix()
         let ended = isMarker(".")
         if ended {
-            advance(3)
+            skipMarker()
             try nextLine()
         }
         try append(.documentEnd(explicit: ended, mark: mark))
@@ -105,10 +101,9 @@ extension YAML.Parse.Implementation {
 
     private mutating func parseNumber() throws(YAML.Parse.Error) -> UInt {
         var number: UInt?
-        while let scalar = peek(), ("0"..."9").contains(scalar) {
-            let digit = UInt(scalar.value - 0x30)
+        while let digit = peek().flatMap(Self.digit) {
             let (product, isOverflowing) = (number ?? 0).multipliedReportingOverflow(by: 10)
-            let (sum, isExceeding) = product.addingReportingOverflow(digit)
+            let (sum, isExceeding) = product.addingReportingOverflow(UInt(digit))
             guard !isOverflowing, !isExceeding else { throw unexpected() }
             number = sum
             advance()

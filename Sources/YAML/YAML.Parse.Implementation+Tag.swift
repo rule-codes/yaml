@@ -136,6 +136,16 @@ extension YAML.Parse.Implementation {
         return scheme.allSatisfy { isWord($0) || $0 == "+" || $0 == "." }
     }
 
+    static func digit(_ scalar: Unicode.Scalar) -> UInt8? {
+        let value = scalar.value
+        return value >= 0x30 && value <= 0x39 ? UInt8(value - 0x30) : nil
+    }
+
+    private static func hexadecimal(_ octet: UInt8) -> UInt8? {
+        guard let value = Character(Unicode.Scalar(octet)).hexDigitValue else { return nil }
+        return UInt8(value)
+    }
+
     private static func decoded(_ text: String) -> String? {
         guard text.utf8.contains(UInt8(ascii: "%")) else { return text }
         var octets: [UInt8] = []
@@ -145,10 +155,9 @@ extension YAML.Parse.Implementation {
                 octets.append(octet)
                 continue
             }
-            let digits = rest.prefix(2).compactMap { Character(Unicode.Scalar($0)).hexDigitValue }
-            guard digits.count == 2 else { return nil }
-            octets.append(UInt8(digits[0] << 4 | digits[1]))
-            rest = rest.dropFirst(2)
+            guard let high = rest.popFirst().flatMap(hexadecimal), let low = rest.popFirst().flatMap(hexadecimal)
+            else { return nil }
+            octets.append(high << 4 | low)
         }
         return String(validating: octets, as: UTF8.self)
     }

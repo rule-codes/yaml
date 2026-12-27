@@ -76,6 +76,44 @@ extension `YAML.Representation.Graph Tests` {
             #expect(one != other)
         }
 
+        @Test(
+            arguments: [
+                ("a: 1", "b: 1", false), ("[a]: 1", "[b]: 1", false), ("[a]: 1", "[a]: 1", true),
+                ("[a]: 1", "[a]: 2", false), ("[a]", "[a, b]", false), ("[a, b]", "[a, c]", false),
+                ("a: 1", "{a: 1, b: 2}", false), ("a", "'a'", true), ("1", "'1'", false),
+                ("!x a", "!x [a]", false), ("!x [a]", "!x {a: a}", false),
+                ("? {a: 1}\n: b\n? {a: 2}\n: c", "? {a: 2}\n: c\n? {a: 1}\n: b", true),
+                ("&r [*r, a]", "&r [*r, b]", false),
+                ("? [&u a]\n: *u\n? [b]\n: z", "? [&v b]\n: z\n? [a]\n: *v", false),
+            ]
+        )
+        func `graphs are equal when their content is`(_ one: String, _ other: String, _ isEqual: Bool) throws {
+            let first = try Fixture.composed(one)
+            let second = try Fixture.composed(other)
+            #expect((first == second) == isEqual)
+            #expect((second == first) == isEqual)
+            #expect(first == first)
+            if isEqual { #expect(first.hashValue == second.hashValue) }
+        }
+
+        @Test
+        func `keys of one tag and another kind are distinct`() throws {
+            #expect(try Fixture.graph("? !x a\n: 1\n? !x [a]\n: 2\n? !x {a: a}\n: 3\n").hasPrefix("{"))
+        }
+
+        @Test
+        func `an identifier outside the graph has no node`() throws {
+            var other = YAML.Representation.Graph.Builder()
+            _ = other.reserve()
+            let outside = other.reserve()
+            var builder = YAML.Representation.Graph.Builder()
+            let root = builder.reserve()
+            try builder.define(root, as: Self.scalar("a"))
+            let graph = try builder.finalize(root: root)
+            #expect(graph[outside] == nil)
+            #expect(graph[root] == Self.scalar("a"))
+        }
+
         @Test
         func `a sequence that holds itself equals its copy`() throws {
             func cycle() throws -> YAML.Representation.Graph {

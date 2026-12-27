@@ -3,7 +3,7 @@ extension YAML.Present {
         private let ending: Break
         private let width: Int?
         var output = String.UnicodeScalarView()
-        var column = 0
+        private(set) var column = 0
         var isSpaced = false
         var isOneLine = false
 
@@ -54,9 +54,13 @@ extension YAML.Present.Writer {
         pad(to: indent)
     }
 
+    mutating func append(_ other: Self) {
+        for scalar in other.output { put(scalar) }
+        isSpaced = other.isSpaced
+    }
+
     private mutating func pad(to indent: Int) {
-        output.append(contentsOf: repeatElement(" ", count: indent))
-        column += indent
+        while column < indent { put(" ") }
     }
 
     private mutating func put(_ scalar: Unicode.Scalar) {
@@ -77,7 +81,10 @@ extension YAML.Present.Writer {
     ) {
         separate()
         var isBroken = false
-        for (index, current) in scalar.scalars.enumerated() {
+        var previous: Unicode.Scalar?
+        for index in scalar.scalars.indices {
+            let current = scalar.scalars[index]
+            defer { previous = current }
             let escaped = escape(current)
             if escaped == nil, current == "\n" {
                 if !isBroken { breakLine() }
@@ -89,7 +96,7 @@ extension YAML.Present.Writer {
             isBroken = false
             if let escaped {
                 put(escaped)
-            } else if isFold(scalar, at: index) {
+            } else if current == " ", isFold(after: previous, before: scalar.scalars[index...].dropFirst()) {
                 breakLine()
                 pad(to: indent)
             } else {
@@ -105,44 +112,44 @@ extension YAML.Present.Writer {
         indent: Int,
         hint: UInt
     ) {
-        let end = scalar.scalars.lastIndex { $0 != "\n" }.map { $0 + 1 } ?? 0
-        let trailing = scalar.scalars.count - end
+        let trailing = scalar.scalars.reversed().prefix { $0 == "\n" }
+        let text = scalar.scalars.dropLast(trailing.count)
         write(isFolded ? ">" : "|")
         if scalar.scalars.first(where: { $0 != "\n" }) == " " { put(String(hint)) }
-        if trailing == 0 { put("-") }
-        if trailing > (end > 0 ? 1 : 0) { put("+") }
+        if trailing.isEmpty { put("-") }
+        if trailing.count > (text.isEmpty ? 0 : 1) { put("+") }
         breakLine()
-        guard end > 0 else {
-            for _ in 0..<trailing { breakLine() }
+        guard !text.isEmpty else {
+            for _ in trailing { breakLine() }
             return
         }
         var isText = false
-        for line in scalar.scalars[..<end].split(separator: "\n", omittingEmptySubsequences: false) {
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             if !line.isEmpty {
                 let isIndented = scalar.isBlank(at: line.startIndex)
                 if isFolded, isText, !isIndented { breakLine() }
                 isText = !isIndented
                 pad(to: indent)
             }
-            for (index, current) in zip(line.indices, line) {
-                if isFolded, isText, isFold(scalar, at: index) {
+            var previous: Unicode.Scalar?
+            for index in line.indices {
+                let current = line[index]
+                if isFolded, isText, current == " ", isFold(after: previous, before: line[index...].dropFirst()) {
                     breakLine()
                     pad(to: indent)
                 } else {
                     put(current)
                 }
+                previous = current
             }
             breakLine()
         }
-        for _ in 1..<max(trailing, 1) { breakLine() }
+        for _ in trailing.dropFirst() { breakLine() }
     }
 
-    private func isFold(_ scalar: YAML.Present.Scalar, at index: Int) -> Bool {
-        guard let width, !isOneLine, scalar.scalars[index] == " ",
-            !scalar.isSeparator(at: index - 1), !scalar.isSeparator(at: index + 1)
-        else { return false }
-        var end = index + 1
-        while !scalar.isSeparator(at: end), column + end - index <= width { end += 1 }
-        return column + end - index > width
+    private func isFold(after previous: Unicode.Scalar?, before rest: ArraySlice<Unicode.Scalar>) -> Bool {
+        guard let width, !isOneLine, let previous, !YAML.Present.Scalar.isSeparator(previous) else { return false }
+        let word = rest.prefix { !YAML.Present.Scalar.isSeparator($0) }
+        return !word.isEmpty && word.count >= width - column
     }
 }

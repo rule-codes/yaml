@@ -10,7 +10,7 @@ extension YAML.Parse.Implementation {
 
 extension YAML.Parse.Implementation.Encoding {
     init(_ octets: [UInt8]) {
-        func first(_ index: Int) -> UInt8? { index < octets.count ? octets[index] : nil }
+        func first(_ index: Int) -> UInt8? { index >= 0 && index < octets.count ? octets[index] : nil }
         self =
             switch (first(0), first(1), first(2), first(3)) {
             case (0, 0, 0xFE, 0xFF), (0, 0, 0, .some): .utf32(big: true)
@@ -25,11 +25,11 @@ extension YAML.Parse.Implementation.Encoding {
             }
     }
 
-    func width(_ scalar: Unicode.Scalar) -> Int {
+    func width(_ scalar: Unicode.Scalar) -> UInt {
         switch self {
-        case .utf8: UTF8.width(scalar)
+        case .utf8: UInt(scalar.utf8.count)
 
-        case .utf16: UTF16.width(scalar) * 2
+        case .utf16: scalar.value < 0x1_0000 ? 2 : 4
 
         case .utf32: 4
         }
@@ -55,11 +55,19 @@ extension YAML.Parse.Implementation.Encoding {
         width: Int,
         big: Bool
     ) -> [Unit] {
-        (0..<(octets.count / width)).map { unit in
-            (0..<width).reduce(into: Unit(0)) { value, place in
-                value = value << 8 | Unit(octets[unit * width + (big ? place : width - 1 - place)])
-            }
+        var units: [Unit] = []
+        units.reserveCapacity(octets.count / width)
+        var rest = octets[...]
+        while rest.count >= width {
+            let unit = rest.prefix(width)
+            units.append(big ? joined(unit) : joined(unit.reversed()))
+            rest = rest.dropFirst(width)
         }
+        return units
+    }
+
+    private static func joined<Unit: FixedWidthInteger>(_ octets: some Swift::Sequence<UInt8>) -> Unit {
+        octets.reduce(.zero) { $0 << 8 | Unit(truncatingIfNeeded: $1) }
     }
 
     private func decode<Form: Unicode.Encoding>(
@@ -80,8 +88,8 @@ extension YAML.Parse.Implementation.Encoding {
                 return scalars
 
             case .emptyInput, .error:
-                var cursor = YAML.Parse.Implementation.Cursor()
-                while cursor.position < scalars.count { cursor.advance(in: scalars, self) }
+                var cursor = YAML.Parse.Implementation.Cursor(self)
+                while cursor.peek(in: scalars) != nil { cursor.advance(in: scalars) }
                 throw .invalidEncoding(cursor.mark)
             }
         }

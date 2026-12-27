@@ -27,7 +27,7 @@ extension YAML.Representation.Graph.Builder {
     ) throws(YAML.Representation.Graph.Error) {
         guard let current = identifier.value(in: nodes) else { throw .invalidReference }
         guard current == nil else { throw .duplicateDefinition(identifier) }
-        guard identifier.replace(node, in: &nodes) else { throw .invalidReference }
+        identifier.replace(node, in: &nodes)
     }
 
     public consuming func finalize(

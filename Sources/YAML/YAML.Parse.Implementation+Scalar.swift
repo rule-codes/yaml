@@ -2,7 +2,7 @@ extension YAML.Parse.Implementation {
     mutating func parsePlain(_ properties: Properties) throws(YAML.Parse.Error) {
         let start = mark
         var content = String.UnicodeScalarView()
-        var count = 0
+        var count: UInt = 0
         try scanPlain(into: &content, folding: .init(), count: &count)
         while let scalar = peek(), Self.isBreak(scalar) {
             let saved = cursor
@@ -21,7 +21,7 @@ extension YAML.Parse.Implementation {
     private mutating func scanPlain(
         into content: inout String.UnicodeScalarView,
         folding folded: String.UnicodeScalarView,
-        count: inout Int
+        count: inout UInt
     ) throws(YAML.Parse.Error) -> Bool {
         var pending = folded
         var isEmpty = true
@@ -34,29 +34,42 @@ extension YAML.Parse.Implementation {
             if scalar == "#" && isSeparator(at: -1) { break }
             if scalar == ":" && isPlainEnd(at: 1) { break }
             if flow > 0 && Self.isFlowIndicator(scalar) { break }
-            count += pending.count + 1
-            guard UInt(count) <= limits.scalarLength else { throw .scalarLimit }
-            content.append(contentsOf: pending)
+            if !pending.isEmpty {
+                try append(pending, to: &content, count: &count)
+                pending.removeAll(keepingCapacity: true)
+            }
+            guard count < limits.scalarLength else { throw .scalarLimit }
+            count += 1
             content.append(try take(scalar))
-            pending.removeAll(keepingCapacity: true)
             isEmpty = false
         }
         return !isEmpty
     }
 
     private mutating func skipBreaks() -> String.UnicodeScalarView {
-        var breaks = 0
+        var folded = String.UnicodeScalarView()
+        var isFirst = true
         while let scalar = peek(), Self.isBlank(scalar) || Self.isBreak(scalar) {
-            if Self.isBreak(scalar) { breaks += 1 }
+            if Self.isBreak(scalar) {
+                if !isFirst { folded.append("\n") }
+                isFirst = false
+            }
             advance()
         }
-        var folded = String.UnicodeScalarView()
-        if breaks == 1 {
-            folded.append(" ")
-        } else {
-            folded.append(contentsOf: repeatElement("\n", count: breaks - 1))
-        }
+        if folded.isEmpty { folded.append(" ") }
         return folded
+    }
+
+    private func append(
+        _ piece: String.UnicodeScalarView,
+        to content: inout String.UnicodeScalarView,
+        count: inout UInt
+    ) throws(YAML.Parse.Error) {
+        guard let total = YAML.Limits.total(count, adding: UInt(piece.count), within: limits.scalarLength) else {
+            throw .scalarLimit
+        }
+        count = total
+        content.append(contentsOf: piece)
     }
 }
 
@@ -69,7 +82,7 @@ extension YAML.Parse.Implementation {
         advance()
         var content = String.UnicodeScalarView()
         var pending = String.UnicodeScalarView()
-        var count = 0
+        var count: UInt = 0
         while true {
             guard let scalar = peek() else { throw .unexpectedEnd(mark) }
             if Self.isBlank(scalar) {
@@ -83,11 +96,10 @@ extension YAML.Parse.Implementation {
                 piece = skipBreaks()
                 try checkContinuation()
             } else {
-                guard scalar.value >= 0x20 else { throw unexpected() }
+                guard scalar.value > 0x1F else { throw unexpected() }
                 advance()
                 if scalar == quote, quote == "\"" || !consume("'") {
-                    content.append(contentsOf: piece)
-                    count += piece.count
+                    try append(piece, to: &content, count: &count)
                     break
                 }
                 if scalar == "\\", quote == "\"" {
@@ -96,11 +108,8 @@ extension YAML.Parse.Implementation {
                     piece.append(scalar)
                 }
             }
-            content.append(contentsOf: piece)
-            count += piece.count
-            guard UInt(count) <= limits.scalarLength else { throw .scalarLimit }
+            try append(piece, to: &content, count: &count)
         }
-        guard UInt(count) <= limits.scalarLength else { throw .scalarLimit }
         try self.scalar(
             String(content),
             properties,
@@ -211,17 +220,15 @@ extension YAML.Parse.Implementation {
             isTerminated = !isAtEnd
             if isTerminated { advance() }
         }
-        var trailing = 0
-        while lines.last?.isEmpty == true {
+        var blanks = 0
+        while let last = lines.last, last.isEmpty {
             lines.removeLast()
-            trailing += 1
+            blanks += 1
         }
-        if !lines.isEmpty && (trailing > 0 || isTerminated) { trailing += 1 }
         var content = literal ? Self.joined(lines) : Self.folded(lines)
+        if header.chomping != "-", !lines.isEmpty, blanks > 0 || isTerminated { content.append("\n") }
         if header.chomping == "+" {
-            content.append(contentsOf: repeatElement("\n", count: trailing))
-        } else if header.chomping == nil && !lines.isEmpty && trailing > 0 {
-            content.append("\n")
+            for _ in 0..<blanks { content.append("\n") }
         }
         guard UInt(content.count) <= limits.scalarLength else { throw .scalarLimit }
         try self.scalar(
@@ -240,8 +247,8 @@ extension YAML.Parse.Implementation {
         while let scalar = peek() {
             if scalar == "+" || scalar == "-", chomping == nil {
                 chomping = scalar
-            } else if ("1"..."9").contains(scalar), indent == nil {
-                indent = max(parent, 0) + Int(scalar.value - 0x30)
+            } else if let digit = Self.digit(scalar), digit > 0, indent == nil {
+                indent = max(parent, 0) + Int(digit)
             } else {
                 break
             }
@@ -257,8 +264,10 @@ extension YAML.Parse.Implementation {
 
     private static func joined(_ lines: [String.UnicodeScalarView]) -> String.UnicodeScalarView {
         var content = String.UnicodeScalarView()
-        for (index, line) in lines.enumerated() {
-            if index > 0 { content.append("\n") }
+        var isFirst = true
+        for line in lines {
+            if !isFirst { content.append("\n") }
+            isFirst = false
             content.append(contentsOf: line)
         }
         return content
@@ -266,24 +275,25 @@ extension YAML.Parse.Implementation {
 
     private static func folded(_ lines: [String.UnicodeScalarView]) -> String.UnicodeScalarView {
         var content = String.UnicodeScalarView()
-        var breaks = 0
-        var isSpaced = true
+        var isFirst = true
+        var isSpaced = false
+        var isAdjacent = false
         for line in lines {
             guard let first = line.first else {
-                breaks += 1
+                content.append("\n")
+                isAdjacent = false
                 continue
             }
             let isIndented = isBlank(first)
-            if isSpaced || isIndented {
-                content.append(contentsOf: repeatElement("\n", count: breaks))
-            } else if breaks == 1 {
+            if !isFirst, isSpaced || isIndented {
+                content.append("\n")
+            } else if isAdjacent {
                 content.append(" ")
-            } else {
-                content.append(contentsOf: repeatElement("\n", count: breaks - 1))
             }
             content.append(contentsOf: line)
+            isFirst = false
             isSpaced = isIndented
-            breaks = 1
+            isAdjacent = true
         }
         return content
     }

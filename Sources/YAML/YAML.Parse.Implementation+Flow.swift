@@ -1,11 +1,11 @@
 extension YAML.Parse.Implementation {
     mutating func parseFlow(
-        _ step: Step,
+        _ step: Flow,
         steps: inout [Step]
     ) throws(YAML.Parse.Error) {
         try skipFlow()
         switch step {
-        case .flowNode(let depth, let optional):
+        case .node(let depth, let optional):
             let isTagged = peek() == "&" || peek() == "!"
             let properties = try parseProperties { parser throws(YAML.Parse.Error) in
                 try parser.skipFlow()
@@ -13,25 +13,25 @@ extension YAML.Parse.Implementation {
             if optional || isTagged, isAtNodeEnd {
                 try scalar("", properties, style: .plain, mark: mark)
             } else {
-                steps.append(.content(properties, depth: depth))
+                steps.append(.content(properties, depth: try deeper(depth)))
             }
 
-        case .flowItem(let depth):
+        case .item(let depth):
             if try closes("]", with: .sequenceEnd(mark)) { return }
             let candidate = Candidate(index: output.count, start: cursor, tabbed: false)
             if isIndicator("?") {
                 try append(Self.mapping(.init(), style: .flow, mark: mark))
                 advance()
-                steps.append(.flowPairValue(depth: depth))
-                steps.append(.flowNode(depth: depth + 1, optional: true))
+                steps.append(.flow(.pairValue(depth: depth)))
+                steps.append(.flow(.node(depth: depth, optional: true)))
             } else {
-                steps.append(.flowItemEnd(candidate, depth: depth))
-                steps.append(.flowNode(depth: depth + 1, optional: false))
+                steps.append(.flow(.itemEnd(candidate, depth: depth)))
+                steps.append(.flow(.node(depth: depth, optional: false)))
             }
 
-        case .flowItemEnd(let candidate, let depth):
+        case .itemEnd(let candidate, let depth):
             guard cursor.line == candidate.start.line, isAtValue else {
-                steps.append(.flowSequenceNext(depth: depth))
+                steps.append(.flow(.sequenceNext(depth: depth)))
                 return
             }
             try checkKey(candidate)
@@ -39,56 +39,58 @@ extension YAML.Parse.Implementation {
                 Self.mapping(.init(), style: .flow, mark: candidate.start.mark),
                 at: candidate.index
             )
-            steps.append(.flowPairValue(depth: depth))
+            steps.append(.flow(.pairValue(depth: depth)))
 
-        case .flowPairValue(let depth):
-            steps.append(.flowPairEnd(depth: depth))
+        case .pairValue(let depth):
+            steps.append(.flow(.pairEnd(depth: depth)))
             try parseValue(depth: depth, steps: &steps)
 
-        case .flowPairEnd(let depth):
+        case .pairEnd(let depth):
             try append(.mappingEnd(mark))
-            steps.append(.flowSequenceNext(depth: depth))
+            steps.append(.flow(.sequenceNext(depth: depth)))
 
-        case .flowSequenceNext(let depth):
+        case .sequenceNext(let depth):
             if try closes("]", with: .sequenceEnd(mark)) { return }
             guard consume(",") else { throw unexpected() }
-            steps.append(.flowItem(depth: depth))
+            steps.append(.flow(.item(depth: depth)))
 
-        case .flowEntry(let depth):
+        case .entry(let depth):
             if try closes("}", with: .mappingEnd(mark)) { return }
             let isExplicit = isIndicator("?")
             if isExplicit { advance() }
-            steps.append(.flowEntryValue(depth: depth))
-            steps.append(.flowNode(depth: depth + 1, optional: isExplicit))
+            steps.append(.flow(.entryValue(depth: depth)))
+            steps.append(.flow(.node(depth: depth, optional: isExplicit)))
 
-        case .flowEntryValue(let depth):
-            steps.append(.flowMappingNext(depth: depth))
+        case .entryValue(let depth):
+            steps.append(.flow(.mappingNext(depth: depth)))
             try parseValue(depth: depth, steps: &steps)
 
-        case .flowMappingNext(let depth):
+        case .mappingNext(let depth):
             if try closes("}", with: .mappingEnd(mark)) { return }
             guard consume(",") else { throw unexpected() }
-            steps.append(.flowEntry(depth: depth))
-
-        default:
-            throw unexpected()
+            steps.append(.flow(.entry(depth: depth)))
         }
     }
 
     private var isAtValue: Bool { peek() == ":" && (isDelimited || isPlainEnd(at: 1)) }
 
     private var isAtNodeEnd: Bool {
-        guard let scalar = peek() else { return false }
-        return scalar == "," || scalar == "]" || scalar == "}" || scalar == ":" && isPlainEnd(at: 1)
+        switch peek() {
+        case ",", "]", "}": true
+
+        case ":": isPlainEnd(at: 1)
+
+        default: false
+        }
     }
 
     private mutating func parseValue(
-        depth: Int,
+        depth: UInt,
         steps: inout [Step]
     ) throws(YAML.Parse.Error) {
         if isAtValue {
             advance()
-            steps.append(.flowNode(depth: depth + 1, optional: true))
+            steps.append(.flow(.node(depth: depth, optional: true)))
         } else {
             try scalar("", .init(), style: .plain, mark: mark)
         }

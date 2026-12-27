@@ -95,6 +95,8 @@ extension `YAML.Parse Tests`.Test.Integration {
         let source = "a: |-\n  01234\n  56789\n\n"
         #expect(Fixture.failure(source, limits: YAML.Limits(scalarLength: 10)) == .scalarLimit)
         #expect(Fixture.failure(source, limits: YAML.Limits(scalarLength: 11)) == nil)
+        #expect(Fixture.failure("|-\n  01234\n", limits: YAML.Limits(scalarLength: 4)) == .scalarLimit)
+        #expect(Fixture.failure("|-\n  01234\n", limits: YAML.Limits(scalarLength: 5)) == nil)
         #expect(Fixture.failure("a: |+\n  0\n\n\n", limits: YAML.Limits(scalarLength: 3)) == .scalarLimit)
         #expect(Fixture.failure("a: |+\n  0\n\n\n", limits: YAML.Limits(scalarLength: 4)) == nil)
     }

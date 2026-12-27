@@ -60,6 +60,8 @@ import YAML
         #expect(try contents("- &a:\n    b: c\n- *a\n", words) == ["", "b", "c"])
         #expect(try contents("- &a:\n    b: c\n", .default) == ["b", "c"])
         #expect(throws: YAML.Parse.Error.self) { try YAML.Parse.events("&a.b c\n", options: words) }
+        #expect(try contents("- &a_: b\n- *a_\n", words) == ["", "b"])
+        #expect(try contents("- &a b\n- {*a: c, ? *a}\n", words) == ["b", "c", ""])
     }
 
     @Test func `number sign inside plain text stays text`() throws {

@@ -27,51 +27,45 @@ extension YAML.Representation {
                     else { throw .invalidReference }
                 }
             }
-            for node in nodes {
-                guard case .mapping(let entries) = node.kind else { continue }
-                for (position, entry) in entries.enumerated() {
-                    for earlier in entries[..<position]
-                    where Self.equal(earlier.key, entry.key, in: nodes) {
-                        throw .duplicateKey(entry.key)
-                    }
-                }
-            }
             var builder = Graph::Graph.Sequential<Node, Node>.Builder()
             for node in nodes {
                 _ = builder.allocate(node)
             }
             self.root = root
             self.storage = builder.build()
+            for node in nodes {
+                guard case .mapping(let entries) = node.kind else { continue }
+                for (position, entry) in entries.enumerated() {
+                    let earlier = entries.prefix(position)
+                    if earlier.contains(where: { isEqual($0.key, entry.key) }) { throw .duplicateKey(entry.key) }
+                }
+            }
         }
     }
 }
 
 extension YAML.Representation.Graph {
-    private typealias Lookup = (YAML.Representation.Node.Identifier) -> YAML.Representation.Node?
-
-    private static func equal(
+    private func isEqual(
         _ left: YAML.Representation.Node.Identifier,
-        _ right: YAML.Representation.Node.Identifier,
-        in nodes: [YAML.Representation.Node]
+        _ right: YAML.Representation.Node.Identifier
     ) -> Bool {
         var assumed: [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)] = []
-        return left == right
-            || equal(left, right, lhs: { $0.value(in: nodes) }, rhs: { $0.value(in: nodes) }, assuming: &assumed)
+        return left == right || Self.equal(left, right, lhs: self, rhs: self, assuming: &assumed)
     }
 
     private static func equal(
         _ left: YAML.Representation.Node.Identifier,
         _ right: YAML.Representation.Node.Identifier,
-        lhs: Lookup,
-        rhs: Lookup,
+        lhs: Self,
+        rhs: Self,
         assuming assumed: inout [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)]
     ) -> Bool {
         if assumed.contains(where: { $0.0 == left && $0.1 == right }) {
             return true
         }
-        guard let first = lhs(left), let second = rhs(right), first.tag == second.tag else {
-            return false
-        }
+        let first = lhs.node(at: left)
+        let second = rhs.node(at: right)
+        guard first.tag == second.tag else { return false }
         let mark = assumed.count
         assumed.append((left, right))
         let result: Bool
@@ -93,7 +87,7 @@ extension YAML.Representation.Graph {
             result = false
         }
         if !result {
-            assumed.removeSubrange(mark...)
+            while assumed.count > mark { assumed.removeLast() }
         }
         return result
     }
@@ -105,35 +99,30 @@ extension YAML.Representation.Graph {
         let count: Int
     }
 
-    private static func signature(
-        _ identifier: YAML.Representation.Node.Identifier,
-        lookup: Lookup
-    ) -> Signature? {
-        guard let node = lookup(identifier) else { return nil }
-        switch node.kind {
-        case .scalar(let text): return Signature(tag: node.tag, shape: 0, text: text, count: 0)
-        case .sequence(let items): return Signature(tag: node.tag, shape: 1, text: "", count: items.count)
-        case .mapping(let entries): return Signature(tag: node.tag, shape: 2, text: "", count: entries.count)
+    private func signature(_ identifier: YAML.Representation.Node.Identifier) -> Signature {
+        let node = node(at: identifier)
+        return switch node.kind {
+        case .scalar(let text): Signature(tag: node.tag, shape: 0, text: text, count: 0)
+
+        case .sequence(let items): Signature(tag: node.tag, shape: 1, text: "", count: items.count)
+
+        case .mapping(let entries): Signature(tag: node.tag, shape: 2, text: "", count: entries.count)
         }
     }
 
     private static func matches(
         _ a: [YAML.Representation.Mapping.Entry],
         _ b: [YAML.Representation.Mapping.Entry],
-        lhs: Lookup,
-        rhs: Lookup,
+        lhs: Self,
+        rhs: Self,
         assuming assumed: inout [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)]
     ) -> Bool {
         var buckets: [Signature: [YAML.Representation.Mapping.Entry]] = [:]
         for entry in b {
-            if let key = signature(entry.key, lookup: rhs) {
-                buckets[key, default: []].append(entry)
-            }
+            buckets[rhs.signature(entry.key), default: []].append(entry)
         }
         for x in a {
-            guard let key = signature(x.key, lookup: lhs), let candidates = buckets[key] else {
-                return false
-            }
+            guard let candidates = buckets[lhs.signature(x.key)] else { return false }
             var found = false
             for y in candidates {
                 if equal(x.key, y.key, lhs: lhs, rhs: rhs, assuming: &assumed)
@@ -156,19 +145,23 @@ extension YAML.Representation.Graph {
         guard identifier < storage.count.map(Ordinal.init) else {
             return nil
         }
-        return storage[identifier]
+        return node(at: identifier)
+    }
+
+    package func node(at identifier: YAML.Representation.Node.Identifier) -> YAML.Representation.Node {
+        storage[identifier]
     }
 }
 
 extension YAML.Representation.Graph: Swift.Equatable {
     public static func == (lhs: Self, rhs: Self) -> Bool {
         var assumed: [(YAML.Representation.Node.Identifier, YAML.Representation.Node.Identifier)] = []
-        return equal(lhs.root, rhs.root, lhs: { lhs[$0] }, rhs: { rhs[$0] }, assuming: &assumed)
+        return equal(lhs.root, rhs.root, lhs: lhs, rhs: rhs, assuming: &assumed)
     }
 }
 
 extension YAML.Representation.Graph: Swift.Hashable {
     public func hash(into hasher: inout Hasher) {
-        hasher.combine(Self.signature(root, lookup: { self[$0] }))
+        hasher.combine(signature(root))
     }
 }

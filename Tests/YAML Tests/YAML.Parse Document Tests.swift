@@ -1,3 +1,4 @@
+import Lexer
 import Testing
 import YAML
 
@@ -127,5 +128,35 @@ extension `YAML.Parse Tests`.Test.`Edge Case` {
     @Test func `byte order mark inside a node throws`() {
         #expect(Fixture.refusal("a: b\u{FEFF}\n") == "unexpectedCharacter(\u{FEFF}) 1:5")
         #expect(Fixture.refusal("[a,\n\u{FEFF}b]") == "unexpectedCharacter(\u{FEFF}) 2:1")
+    }
+
+    @Test func `end of a document is marked after its end marker and what follows it`() throws {
+        let events = try YAML.Parse.events("a\n... # note\n\nb\n").events
+        guard case .documentEnd(explicit: true, let mark) = events[3] else {
+            Issue.record("Expected the end of a document")
+            return
+        }
+        #expect(String(describing: mark.location) == "4:1")
+        #expect(Fixture.refusal("...\n... a\n") == "unexpectedCharacter(a) 2:5")
+    }
+
+    @Test func `version that is no number and tag directive without its parts throw at their place`() {
+        #expect(Fixture.refusal("%YAML a\n---\n") == "unexpectedCharacter(a) 1:7")
+        #expect(Fixture.refusal("%YAML 1.:\n---\n") == "unexpectedCharacter(:) 1:9")
+        #expect(Fixture.refusal("%YAML 1./\n---\n") == "unexpectedCharacter(/) 1:9")
+        #expect(Fixture.refusal("%TAG e x:\n---\n") == "unexpectedCharacter(e) 1:6")
+        #expect(Fixture.refusal("%TAG !e!x x:\n---\n") == "unexpectedCharacter(x) 1:9")
+        #expect(Fixture.refusal("%TAG ! x\"\n---\n") == "unexpectedCharacter(\") 1:9")
+        #expect(Fixture.refusal("%TAG ! x%4\n---\n") == "invalidTag 1:8")
+    }
+
+    @Test func `version takes the largest number and none above it`() throws {
+        let start = try YAML.Parse.events("%YAML 1.18446744073709551615\n--- a\n").events[1]
+        guard case .documentStart(_, let directives, _) = start, case .version(let version)? = directives.first else {
+            Issue.record("Expected a version")
+            return
+        }
+        #expect(version.minor == .max)
+        #expect(Fixture.refusal("%YAML 1.18446744073709551616\n---\n") == "unexpectedCharacter(6) 1:28")
     }
 }

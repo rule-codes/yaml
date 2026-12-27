@@ -25,13 +25,13 @@ extension YAML.Representation.Node.Identifier {
     }
 
     package func value<Element>(in elements: [Element]) -> Element? {
-        isValid(in: elements) ? elements[Int(bitPattern: underlying)] : nil
+        let index = Int(bitPattern: underlying)
+        return index >= 0 && index < elements.count ? elements[index] : nil
     }
 
-    package func replace<Element>(_ value: Element, in elements: inout [Element]) -> Bool {
-        guard isValid(in: elements) else { return false }
-        elements[Int(bitPattern: underlying)] = value
-        return true
+    package func replace<Element>(_ value: Element, in elements: inout [Element]) {
+        let index = Int(bitPattern: underlying)
+        if index >= 0, index < elements.count { elements[index] = value }
     }
 }
 

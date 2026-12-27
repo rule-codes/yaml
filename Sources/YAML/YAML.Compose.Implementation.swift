@@ -1,4 +1,6 @@
 import Lexer
+import Ordinal
+import Tagged
 extension YAML.Compose {
     struct Implementation {
         private let events: [YAML.Serialization.Event]
@@ -7,7 +9,7 @@ extension YAML.Compose {
         private var position = 0
         private var aliases = 0
         private var anchors: [YAML.Serialization.Anchor: YAML.Representation.Node.Identifier] = [:]
-        private var builder = YAML.Representation.Graph.Builder()
+        private var nodes: [YAML.Representation.Node] = []
         private var total = 0
         private var origins: [YAML.Compose.Origin] = []
         private(set) var failure: Lexer.Position?
@@ -26,12 +28,12 @@ extension YAML.Compose.Implementation {
         var documents: [YAML.Compose.Document] = []
         while consumeDocumentStart() {
             anchors.removeAll()
-            builder = YAML.Representation.Graph.Builder()
+            nodes.removeAll()
             origins.removeAll(keepingCapacity: true)
             let root = try composeNode()
             guard consumeDocumentEnd() else { throw .invalidEvent }
             do throws(YAML.Representation.Graph.Error) {
-                documents.append(.init(graph: try builder.finalize(root: root), origins: origins))
+                documents.append(.init(graph: try .init(root: root, nodes: nodes), origins: origins))
             } catch let error {
                 if case .duplicateKey(let key) = error { failure = key.value(in: origins)?.mark }
                 throw .graph(error)
@@ -52,7 +54,7 @@ extension YAML.Compose.Implementation {
             let origin = YAML.Compose.Origin(mark: mark, text: content, isImplicit: isImplicit)
             let identifier = try reserve(anchor: anchor, origin: origin)
             let resolved = resolve(content: content, tag: tag, style: style)
-            try define(identifier, node: .init(tag: resolved.tag, kind: .scalar(resolved.content)))
+            define(identifier, node: .init(tag: resolved.tag, kind: .scalar(resolved.content)))
             return identifier
 
         case .alias(let anchor, let mark):
@@ -88,7 +90,7 @@ extension YAML.Compose.Implementation {
             if case .sequenceEnd = events[position] {
                 position += 1
                 let resolvedTag: YAML.Tag = tag == .nonSpecific ? .sequence : tag
-                try define(
+                define(
                     identifier,
                     node: .init(tag: resolvedTag, kind: .sequence(children))
                 )
@@ -112,7 +114,7 @@ extension YAML.Compose.Implementation {
             if case .mappingEnd = events[position] {
                 position += 1
                 let resolvedTag: YAML.Tag = tag == .nonSpecific ? .mapping : tag
-                try define(
+                define(
                     identifier,
                     node: .init(tag: resolvedTag, kind: .mapping(entries))
                 )
@@ -134,7 +136,8 @@ extension YAML.Compose.Implementation {
             throw .nodeLimit
         }
         total += 1
-        let identifier = builder.reserve()
+        let identifier = YAML.Representation.Node.Identifier(_unchecked: Ordinal(UInt(nodes.count)))
+        nodes.append(.init(tag: .nonSpecific, kind: .scalar("")))
         origins.append(origin)
         if let anchor { anchors[anchor] = identifier }
         return identifier
@@ -143,12 +146,8 @@ extension YAML.Compose.Implementation {
     private mutating func define(
         _ identifier: YAML.Representation.Node.Identifier,
         node: YAML.Representation.Node
-    ) throws(YAML.Compose.Error) {
-        do throws(YAML.Representation.Graph.Error) {
-            try builder.define(identifier, as: node)
-        } catch let error {
-            throw .graph(error)
-        }
+    ) {
+        identifier.replace(node, in: &nodes)
     }
 
     private func resolve(
@@ -164,7 +163,8 @@ extension YAML.Compose.Implementation {
             }
             return (tag, content)
         }
-        return style == .plain ? schema.resolve(content) : (.string, content)
+        guard style == .plain else { return (.string, content) }
+        return schema.resolve(content)
     }
 
     private mutating func consumeStreamStart() -> Bool {

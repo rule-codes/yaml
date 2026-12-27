@@ -29,7 +29,7 @@ extension YAML.Serialize {
 extension YAML.Serialize.Implementation {
     private typealias Identifier = YAML.Representation.Node.Identifier
 
-    static let mark = YAML.Parse.Implementation.Cursor().mark
+    static let mark = YAML.Parse.Implementation.Cursor(.utf8).mark
 
     consuming func serialize() throws(YAML.Serialize.Error) -> [YAML.Serialization.Event] {
         findShared()
@@ -38,7 +38,7 @@ extension YAML.Serialize.Implementation {
     }
 
     private mutating func findShared() {
-        if case .scalar = graph.storage[graph.root].kind { return }
+        if case .scalar = graph.node(at: graph.root).kind { return }
         var visited: Set<Identifier> = []
         var pending = [graph.root]
         while let identifier = pending.popLast() {
@@ -46,7 +46,7 @@ extension YAML.Serialize.Implementation {
                 shared.insert(identifier)
                 continue
             }
-            switch graph.storage[identifier].kind {
+            switch graph.node(at: identifier).kind {
             case .scalar: break
 
             case .sequence(let children): pending.append(contentsOf: children)
@@ -62,10 +62,9 @@ extension YAML.Serialize.Implementation {
 
     private mutating func serialize(
         _ identifier: Identifier,
-        depth: Int,
+        depth: UInt,
         isKey: Bool
     ) throws(YAML.Serialize.Error) {
-        guard UInt(depth) <= limits.depth else { throw .depthLimit }
         if let anchor = anchors[identifier] {
             output.append(.alias(anchor, Self.mark))
             return
@@ -75,7 +74,7 @@ extension YAML.Serialize.Implementation {
             anchor = .init("a\(anchors.count + 1)")
             anchors[identifier] = anchor
         }
-        let node = graph.storage[identifier]
+        let node = graph.node(at: identifier)
         let style: YAML.Presentation.Style = options.collections == .flow ? .flow : .block
         switch node.kind {
         case .scalar(let content):
@@ -84,25 +83,30 @@ extension YAML.Serialize.Implementation {
         case .sequence(let children):
             let tag: YAML.Tag = node.tag == .sequence ? .nonSpecific : node.tag
             output.append(.sequenceStart(anchor: anchor, tag: tag, style: style, mark: Self.mark))
-            for child in children { try serialize(child, depth: depth + 1, isKey: false) }
+            for child in children { try serialize(child, depth: deeper(depth), isKey: false) }
             output.append(.sequenceEnd(Self.mark))
 
         case .mapping(let entries):
             let tag: YAML.Tag = node.tag == .mapping ? .nonSpecific : node.tag
             output.append(.mappingStart(anchor: anchor, tag: tag, style: style, mark: Self.mark))
             for entry in options.order == .sorted ? sorted(entries) : entries {
-                try serialize(entry.key, depth: depth + 1, isKey: true)
-                try serialize(entry.value, depth: depth + 1, isKey: false)
+                try serialize(entry.key, depth: deeper(depth), isKey: true)
+                try serialize(entry.value, depth: deeper(depth), isKey: false)
             }
             output.append(.mappingEnd(Self.mark))
         }
+    }
+
+    private func deeper(_ depth: UInt) throws(YAML.Serialize.Error) -> UInt {
+        guard let below = limits.depth(below: depth) else { throw .depthLimit }
+        return below
     }
 
     private func sorted(
         _ entries: [YAML.Representation.Mapping.Entry]
     ) -> [YAML.Representation.Mapping.Entry] {
         entries.sorted { left, right in
-            switch (graph.storage[left.key].kind, graph.storage[right.key].kind) {
+            switch (graph.node(at: left.key).kind, graph.node(at: right.key).kind) {
             case (.scalar(let first), .scalar(let second)): first < second
 
             case (.scalar, _): true

@@ -445,6 +445,7 @@ extension `Codable Tests` {
             #expect(try !rows.decodeNil())
             let keyed = try rows.nestedContainer(keyedBy: Field.self)
             #expect(try keyed.decode(Int.self, forKey: .other) == 1)
+            #expect(rows.codingPath.map(\.stringValue) == ["rows"])
             var deeper = try rows.nestedUnkeyedContainer()
             #expect(try deeper.decode(Int.self) == 2)
             #expect(throws: DecodingError.self) { try deeper.decode(Int.self) }
@@ -459,8 +460,10 @@ extension `Codable Tests` {
             #expect(container.codingPath.isEmpty)
             try container.encodeNil(forKey: .empty)
             var inner = container.nestedContainer(keyedBy: Field.self, forKey: .inner)
+            #expect(inner.codingPath.map(\.stringValue) == ["inner"])
             try inner.encode(0, forKey: .other)
             var rows = container.nestedUnkeyedContainer(forKey: .rows)
+            #expect(rows.codingPath.map(\.stringValue) == ["rows"])
             try rows.encodeNil()
             var keyed = rows.nestedContainer(keyedBy: Field.self)
             try keyed.encode(1, forKey: .other)

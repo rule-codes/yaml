@@ -32,6 +32,24 @@ extension `YAML.Parse Tests`.Test.Unit {
         #expect(try Self.tags("!<x:%41> 1") == [.global("x:%41")])
     }
 
+    @Test func `verbatim tag takes every character of a scheme`() throws {
+        #expect(try Self.tags("!<a+b.c-1:d> 1") == [.global("a+b.c-1:d")])
+        #expect(Fixture.refusal("!<a_b:d> 1") == "invalidTag 1:1")
+        #expect(Fixture.refusal("!<1:d> 1") == "invalidTag 1:1")
+    }
+
+    @Test func `escaped octets of a tag are read in both cases`() throws {
+        #expect(try Self.tags("!a%2f%2F%7e b") == [.local("!a//~")])
+        #expect(Fixture.refusal("!a%G0 b") == "invalidTag 1:1")
+        #expect(Fixture.refusal("!a%0G b") == "invalidTag 1:1")
+    }
+
+    @Test func `properties on their own line belong to the flow collection below them`() throws {
+        #expect(try Fixture.events("&a\n[b]\n")[2] == "+SEQ [] &a")
+        #expect(try Fixture.events("&a\n!!map {b: c}\n")[2] == "+MAP {} &a <tag:yaml.org,2002:map>")
+        #expect(try Fixture.events("&a\n!b 'c'\n")[2] == "=VAL &a <!b> 'c")
+    }
+
     @Test func `non-specific tag gives a node the tag of its kind`() throws {
         #expect(try Self.tags("[! 1, ! [], ! {}, 1, '1']").dropFirst() == [.string, .sequence, .mapping, .nonSpecific, .string])
         #expect(try Fixture.graph("[! 1, 1]") == #"["1", 1]"#)

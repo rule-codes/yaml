@@ -10,7 +10,7 @@ extension YAML.Present.Implementation {
         let scalar = YAML.Present.Scalar(content)
         let chosen = scalar.style(style, isFlow: place.isFlow, isKey: place.isKey)
         try presentProperties(anchor, tag == .string && chosen != .plain ? .nonSpecific : tag)
-        let indent = indentation(in: place)
+        let indent = indentation(in: place, by: indentation)
         switch chosen {
         case .plain where content.isEmpty:
             guard !place.isItem || anchor != nil || tag != .nonSpecific else {

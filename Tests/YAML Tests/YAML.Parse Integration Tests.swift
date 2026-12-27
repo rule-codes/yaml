@@ -1,3 +1,4 @@
+import Byte
 import Testing
 import YAML
 
@@ -83,6 +84,28 @@ extension `YAML.Parse Tests`.Test.Integration {
         #expect(Fixture.failure("a: 01234\n  56789\n", limits: YAML.Limits(scalarLength: 11)) == nil)
         #expect(Fixture.failure("a: \"01234\n  56789\"\n", limits: YAML.Limits(scalarLength: 10)) == .scalarLimit)
         #expect(Fixture.failure("a: \"01234\n  56789\"\n", limits: YAML.Limits(scalarLength: 11)) == nil)
+    }
+
+    @Test func `input limit bounds the octets of text and of bytes`() throws {
+        #expect(Fixture.failure("é", limits: YAML.Limits(inputBytes: 1)) == .inputLimit)
+        #expect(Fixture.failure("é", limits: YAML.Limits(inputBytes: 2)) == nil)
+        let bytes = "é".utf8.map { Byte(bitPattern: $0) }
+        #expect(try Fixture.contents(YAML.Parse.events(bytes, limits: YAML.Limits(inputBytes: 2))) == ["é"])
+        #expect(throws: YAML.Parse.Error.inputLimit) {
+            try YAML.Parse.events(bytes, limits: YAML.Limits(inputBytes: 1))
+        }
+    }
+
+    @Test func `limits take the largest number`() throws {
+        let limits = YAML.Limits(
+            inputBytes: .max,
+            events: .max,
+            depth: .max,
+            scalarLength: .max,
+            nodes: .max,
+            aliases: .max
+        )
+        #expect(try Fixture.graph("a: [&b 'c', *b]\n", limits: limits) == #"{"a": ["c", "c"]}"#)
     }
 
     @Test func `event limit counts the events of block collections`() throws {

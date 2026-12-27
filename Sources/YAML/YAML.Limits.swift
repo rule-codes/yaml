@@ -29,4 +29,13 @@ extension YAML.Limits {
     public static let `default` = Self()
 }
 
+extension YAML.Limits {
+    package func depth(below depth: UInt) -> UInt? { depth < self.depth ? depth + 1 : nil }
+
+    package static func total(_ total: UInt, adding count: UInt, within limit: UInt) -> UInt? {
+        let (sum, isOverflowing) = total.addingReportingOverflow(count)
+        return isOverflowing || sum > limit ? nil : sum
+    }
+}
+
 extension YAML.Limits: Swift.Hashable {}

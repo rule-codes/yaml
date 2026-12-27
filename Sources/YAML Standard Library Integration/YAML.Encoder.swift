@@ -25,6 +25,10 @@ extension YAML.Encoder: Swift::Encoder {
 }
 
 extension YAML.Encoder {
+    private static func invalid(_ value: Any, _ context: EncodingError.Context) -> EncodingError {
+        .invalidValue(value, context)
+    }
+
     internal func below(_ node: YAML.Encoder.Node, at key: some CodingKey) -> YAML.Encoder {
         YAML.Encoder(node: node, codingPath: codingPath + [key], context: context)
     }
@@ -35,7 +39,7 @@ extension YAML.Encoder {
 
     internal func encoded<T: Swift::Encodable>(_ value: T) throws(EncodingError) {
         guard UInt(codingPath.count) <= context.limits.depth else {
-            throw .invalidValue(
+            throw Self.invalid(
                 value,
                 .init(
                     codingPath: codingPath,
@@ -51,7 +55,7 @@ extension YAML.Encoder {
         } catch let error as EncodingError {
             throw error
         } catch {
-            throw .invalidValue(
+            throw Self.invalid(
                 value,
                 .init(
                     codingPath: codingPath,
@@ -73,7 +77,7 @@ extension YAML.Encoder {
             let root = try node.build(into: &builder)
             return try builder.finalize(root: root)
         } catch {
-            throw .invalidValue(
+            throw Self.invalid(
                 value,
                 .init(codingPath: codingPath, debugDescription: "The value is not a YAML graph.", underlyingError: error)
             )
@@ -90,7 +94,7 @@ extension YAML.Encoder {
             let stream = try YAML.Serialize.stream(from: graphs, limits: context.limits, options: dump.serialization)
             return try YAML.Present.text(from: stream, limits: context.limits, options: dump.presentation)
         } catch {
-            throw .invalidValue(
+            throw Self.invalid(
                 value,
                 .init(codingPath: [], debugDescription: "The value could not be written: \(error).", underlyingError: error)
             )

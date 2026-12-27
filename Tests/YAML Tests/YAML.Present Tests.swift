@@ -33,9 +33,23 @@ struct `YAML.Present Tests` {
         #expect(try Fixture.rewritten("? - a\n: b\n") == "? - a\n: b\n")
         #expect(try Fixture.rewritten("? |\n  a\n: - b\n") == "? |\n  a\n: - b\n")
         #expect(try Fixture.rewritten("? [a, b]\n: c\n") == "[a, b]: c\n")
+        #expect(try Fixture.rewritten("? 'a\n\n  b'\n: c\n") == "? 'a\n\n  b'\n: c\n")
+        #expect(try Fixture.rewritten("\"a\\nb\": c\n") == "\"a\\nb\": c\n")
+        #expect(try Fixture.rewritten("- a: b\n") == "- a: b\n")
+        #expect(try Fixture.rewritten("- &x a\n- ? [[], {b: *x}]\n  : c\n- *x : d\n") == "- &x a\n- [[], {b: *x}]: c\n- *x : d\n")
+        let items = Array(repeating: Fixture.scalar("", .singleQuoted), count: 340)
+        let counted = Fixture.mapping(Fixture.sequence(items, .flow) + [Fixture.scalar("b")])
+        #expect(try YAML.Present.text(from: Fixture.document(counted)).hasPrefix("? ['', ''"))
+        let empties = Fixture.mapping(
+            Fixture.sequence(Array(repeating: Fixture.sequence([]), count: 600).flatMap(\.self), .flow) + [Fixture.scalar("b")]
+        )
+        #expect(try YAML.Present.text(from: Fixture.document(empties)).hasPrefix("? [[], []"))
         let long = String(repeating: "a", count: 1023)
         #expect(try Fixture.rewritten("? \(long)\n: b\n") == "\(long): b\n")
         #expect(try Fixture.rewritten("? \(long)a\n: b\n") == "? \(long)a\n: b\n")
+        let wide = String(repeating: "é", count: 511)
+        #expect(try Fixture.rewritten("? a\(wide)\n: b\n") == "a\(wide): b\n")
+        #expect(try Fixture.rewritten("? \(wide)é\n: b\n") == "? \(wide)é\n: b\n")
         let escaped = Fixture.mapping([
             Fixture.scalar(String(repeating: "\u{1}", count: 300), .doubleQuoted), Fixture.scalar("b"),
         ])
@@ -47,6 +61,8 @@ struct `YAML.Present Tests` {
             ("a", .plain, "a\n"),
             ("a: b", .plain, "'a: b'\n"),
             ("- a", .plain, "'- a'\n"),
+            ("-", .plain, "'-'\n"),
+            ("a:", .plain, "'a:'\n"),
             ("a #b", .plain, "'a #b'\n"),
             ("--- a", .plain, "'--- a'\n"),
             (" a", .plain, "' a'\n"),
@@ -87,6 +103,8 @@ struct `YAML.Present Tests` {
             Fixture.scalar("1", tag: .local("!a b[")), Fixture.scalar("2", tag: .global("urn:x")),
         ])
         #expect(try YAML.Present.text(from: Fixture.document(local)) == "- !a%20b%5B 1\n- !<urn:x> 2\n")
+        let control = Fixture.scalar("1", tag: .local("!\u{F}\u{10}"))
+        #expect(try YAML.Present.text(from: Fixture.document([control])) == "!%0F%10 1\n")
     }
 
     @Test func `directives open their document`() throws {
@@ -136,6 +154,12 @@ struct `YAML.Present Tests` {
         #expect(try Fixture.rewritten("aaaa bbbb cccc", options) == "aaaa\n  bbbb\n  cccc\n")
         #expect(try Fixture.rewritten("\"aaaa  bbbb cccc\"", options) == "\"aaaa  bbbb\n  cccc\"\n")
         #expect(try Fixture.rewritten(">\n  aaaa bbbb\n", options) == ">\n  aaaa\n  bbbb\n")
+        #expect(try Fixture.rewritten("aaaa bbb cc", options) == "aaaa bbb\n  cc\n")
+        #expect(try Fixture.rewritten("\"aaaa bbbb \"", options) == "\"aaaa\n  bbbb \"\n")
+        #expect(try Fixture.rewritten("\" aaaaaaaa\"", options) == "\" aaaaaaaa\"\n")
+        #expect(try Fixture.rewritten("\"aaaaaaaa \"", options) == "\"aaaaaaaa \"\n")
+        #expect(try Fixture.rewritten(">\n  aaaa bbb\n   cccc dddd\n  eeee ffff\n", options) == ">\n  aaaa\n  bbb\n   cccc dddd\n  eeee\n  ffff\n")
+        #expect(try Fixture.rewritten("|\n  aaaa bbbb\n", options) == "|\n  aaaa bbbb\n")
         #expect(try Fixture.rewritten("[aaa, bbb, ccc]", options) == "[aaa, bbb,\n  ccc]\n")
         #expect(try Fixture.rewritten("aaaa bbbb cccc: d", options) == "aaaa bbbb cccc: d\n")
         #expect(try Fixture.rewritten("aaaa bbbb cccc", .init(width: nil)) == "aaaa bbbb cccc\n")

@@ -15,10 +15,10 @@ extension YAML.Parse.Implementation {
     var isContinuation: Bool { options.continuation == .anywhere || cursor.indentation > floor }
 
     var isTabbed: Bool {
-        var index = cursor.position
-        while index > 0, Self.isBlank(scalars[index - 1]) {
-            index -= 1
-            if scalars[index] == "\t" { return true }
+        var offset = -1
+        while let scalar = peek(offset), Self.isBlank(scalar) {
+            if scalar == "\t" { return true }
+            offset -= 1
         }
         return false
     }
@@ -51,10 +51,7 @@ extension YAML.Parse.Implementation {
         }
     }
 
-    func peek(_ offset: Int = 0) -> Unicode.Scalar? {
-        let index = cursor.position + offset
-        return index >= 0 && index < scalars.count ? scalars[index] : nil
-    }
+    func peek(_ offset: Int = 0) -> Unicode.Scalar? { cursor.peek(offset, in: scalars) }
 
     func isSeparator(at offset: Int) -> Bool {
         guard let scalar = peek(offset) else { return true }
@@ -79,15 +76,16 @@ extension YAML.Parse.Implementation {
     func unexpected() -> YAML.Parse.Error { unexpected(at: cursor) }
 
     func unexpected(at cursor: Cursor) -> YAML.Parse.Error {
-        cursor.position < scalars.count
-            ? .unexpectedCharacter(Character(scalars[cursor.position]), cursor.mark)
-            : .unexpectedEnd(cursor.mark)
+        cursor.peek(in: scalars).map { .unexpectedCharacter(Character($0), cursor.mark) }
+            ?? .unexpectedEnd(cursor.mark)
     }
 }
 
 extension YAML.Parse.Implementation {
-    mutating func advance(_ count: Int = 1) {
-        for _ in 0..<count { cursor.advance(in: scalars, encoding) }
+    mutating func advance() { cursor.advance(in: scalars) }
+
+    mutating func skipMarker() {
+        for _ in 0..<3 { advance() }
     }
 
     mutating func consume(_ scalar: Unicode.Scalar) -> Bool {

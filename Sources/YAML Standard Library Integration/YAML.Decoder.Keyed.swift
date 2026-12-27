@@ -10,7 +10,7 @@ extension YAML.Decoder {
             guard case .mapping(let entries) = decoder.content.kind else {
                 throw decoder.mismatch(KeyedDecodingContainer<Key>.self)
             }
-            try decoder.spend(entries.count)
+            try decoder.spend(UInt(entries.count))
             var names: [YAML.Key] = []
             var index: [String: YAML.Representation.Node.Identifier] = [:]
             names.reserveCapacity(entries.count)
