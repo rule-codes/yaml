@@ -120,9 +120,16 @@
   },
   {
     "place": "Sources/YAML/YAML.Representation.Graph.swift node call",
-    "digest": "8877638612e2e6eb-688936b254eae0e5",
+    "digest": "b5504386e8a6ca71-688936b254eae0e5",
     "claim": "safe",
-    "reason": "Graph.init refuses a root and a child that isValid(in: nodes) does not hold, and allocates one place in storage for each of nodes. The callers in this package hand over the root or a child read from the same graph; the public subscript tests identifier against storage.count first.",
-    "writer": 10023
+    "reason": "Graph.init refuses a root and a child that isValid(in: nodes) does not hold, and allocates one place in storage for each of nodes. node(at:) is package: its callers, the decoder included, hand over the root or a child read from the same graph, and the public subscript tests identifier against storage.count first.",
+    "writer": 10987
+  },
+  {
+    "place": "Sources/YAML/YAML.Representation.Graph.swift init call",
+    "digest": "1177c3e800f044af-018eb9d70d1755b4",
+    "claim": "safe",
+    "reason": "The builder is made empty on the line above the loop, and the loop `for node in nodes` allocates each element of an array that already holds them all at the same stride. So the storage never asks for more than a small multiple of that array, and the capacity cannot fail to fit in the address space.",
+    "writer": 10987
   }
 ]
