@@ -149,7 +149,7 @@ extension YAML.Representation.Graph {
     }
 
     package func node(at identifier: YAML.Representation.Node.Identifier) -> YAML.Representation.Node {
-        storage[identifier]
+        storage[unchecked: identifier]
     }
 }
 
