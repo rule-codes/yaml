@@ -1,126 +1,126 @@
 [
   {
     "place": "Sources/YAML Standard Library Integration/YAML.Decoder+Errors.swift mismatched unseen",
-    "digest": "e494a52682251aa8-665c63526071530a",
+    "digest": "e494a52682251aa8-5315de8cb384175e",
     "claim": "safe",
     "reason": "typeMismatch is a case of DecodingError: it only stores the type or key and the context that mismatched hands over, reads neither, and the standard library documents no condition on them.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML Standard Library Integration/YAML.Decoder+Errors.swift absent unseen",
-    "digest": "f9afbe24f300a0ea-665c63526071530a",
+    "digest": "f9afbe24f300a0ea-5315de8cb384175e",
     "claim": "safe",
     "reason": "valueNotFound is a case of DecodingError: it only stores the type or key and the context that absent hands over, reads neither, and the standard library documents no condition on them.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML Standard Library Integration/YAML.Decoder+Errors.swift unkeyed unseen",
-    "digest": "b69e271372fb4ed9-665c63526071530a",
+    "digest": "b69e271372fb4ed9-5315de8cb384175e",
     "claim": "safe",
     "reason": "keyNotFound is a case of DecodingError: it only stores the type or key and the context that unkeyed hands over, reads neither, and the standard library documents no condition on them.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML Standard Library Integration/YAML.Decoder+Errors.swift corrupted unseen",
-    "digest": "04c3dd0b795dc178-665c63526071530a",
+    "digest": "04c3dd0b795dc178-5315de8cb384175e",
     "claim": "safe",
     "reason": "dataCorrupted is a case of DecodingError: it only stores the context that corrupted hands over, does not read it, and the standard library documents no condition on it.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML Standard Library Integration/YAML.Encoder.swift invalid unseen",
-    "digest": "fa0d10098e33b96e-ff16effbfdde30fa",
+    "digest": "fa0d10098e33b96e-02e8cb9f10d711ae",
     "claim": "safe",
     "reason": "invalidValue is a case of EncodingError: it only stores the value and the context that invalid hands over, reads neither, and the standard library documents no condition on them.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Compose.Document.swift origin index",
-    "digest": "8d81ea7a80be5b48-39c2067f63e20138",
+    "digest": "8d81ea7a80be5b48-51252f7272b832d2",
     "claim": "safe",
     "reason": "Only Compose.Implementation.compose makes a Document, and its reserve appends to origins on the line after it appends to nodes, so there is one origin for each node of the graph. The only caller, Decoder.origin, hands over the root of that graph or a child read from it, and Graph.init lets no identifier past the nodes into a graph.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Parse.Implementation+Scalar.swift parseHeader arithmetic",
-    "digest": "633a96e42982a52a-655788a37c8fada1",
+    "digest": "633a96e42982a52a-dd74037e951c501d",
     "claim": "safe",
     "reason": "parent is -1 or a column of the cursor, and Cursor.advance adds 1 to column at most once for each scalar, so it is at most the count of an array with 4 bytes an element: below a quarter of Int.max. digit is at most 9, by the test in digit.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Parse.Implementation.Cursor.swift advance arithmetic",
-    "digest": "cbd2fd5253a34659-8b483f899495966c",
+    "digest": "cbd2fd5253a34659-a793e86a9d3cc46e",
     "claim": "safe",
     "reason": "advance adds the width of each scalar once, for position moves past it on the line above, and Encoding.width gives at most 4. The scalars stand in one array at 4 bytes each, so the sum of the widths is at most the bytes of that array and fits.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Parse.Implementation.Cursor.swift peek arithmetic",
-    "digest": "b3a03e71e7d35db0-0380f9cea6162479",
+    "digest": "b3a03e71e7d35db0-8b41e3613b172335",
     "claim": "safe",
     "reason": "position only grows in advance, which stops at the end of scalars, so it is at most the count of an array with 4 bytes an element. The callers in this package hand over a literal from -1 to 3, but for isTabbed, which goes down by 1 and stops at the first offset where peek gives nil, at the latest one below -position.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Parse.Implementation.swift insert index",
-    "digest": "cd0c0e57078bc8db-f05f4e4a511d6369",
+    "digest": "cd0c0e57078bc8db-9bd74b8ed673a2f3",
     "claim": "safe",
     "reason": "index is output.count, from append, or the index of a Candidate, which parseBlock, parseEntry and parseFlow set to output.count. output only grows after that: release empties it between two documents, and a candidate lives in the steps of parse(_:), which ends within one document.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Parse.Implementation.swift apply index",
-    "digest": "345db0c2ed93d386-eca3830dac80daca",
+    "digest": "345db0c2ed93d386-9c3a4ebdf7d03a16",
     "claim": "safe",
     "reason": "candidate.index was output.count when parseBlock made the candidate. parseBlock pushes the step content above the step blockEnd that calls apply, and parseContent appends at least one event or throws, so output is longer than candidate.index when apply runs.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Present.Implementation+Node.swift indentation arithmetic",
-    "digest": "2a807dabf9837e0e-df98ef244668b74b",
+    "digest": "2a807dabf9837e0e-4d0804d41a4a4db7",
     "claim": "safe",
     "reason": "width is 2 or the indentation, which Present.text holds to 1...9. parent is -1, 0 or a sum made here for the node around this one, so it is at most 9 for each open node, and each of those took an event of its own from the array events, where an event takes more than 9 bytes.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Present.Implementation+Node.swift isImplicit arithmetic",
-    "digest": "27bf00f65c345b09-54f8adc519b78cb1",
+    "digest": "27bf00f65c345b09-8ad0fcfb4118a7df",
     "claim": "safe",
     "reason": "depth grows by at most 1 in a pass, and each pass that goes on takes at least 1 from room, which starts at reach, 1024, under the guard count < room. So depth stays at or below 1024.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Present.Implementation+Node.swift isImplicit arithmetic",
-    "digest": "905e39e24f748d0a-54f8adc519b78cb1",
+    "digest": "905e39e24f748d0a-8ad0fcfb4118a7df",
     "claim": "safe",
     "reason": "The guard on the line above gives count < room, so count + 1 is at most room, and count is 0 or the count of a string. The difference stays between 0 and reach.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Present.Implementation.swift event arithmetic",
-    "digest": "b38a2cb126d7f249-f7bd198fcb99e10d",
+    "digest": "b38a2cb126d7f249-849975c6654d4f3f",
     "claim": "safe",
     "reason": "position is at most events.count, for step moves it past an event that was read. The callers hand over the default 0, the 1 of isFlow, or index and index + 1 of isImplicit, which ends after reach, 1024, passes. An array of events cannot come within 1025 of Int.max elements.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Present.Implementation.swift step arithmetic",
-    "digest": "81899895a1a057ae-c780ab9e6ffa95b9",
+    "digest": "81899895a1a057ae-c8970b1d7c75689d",
     "claim": "safe",
     "reason": "Each caller, present and presentNode, first has event() return the event at position, which its guard index < events.count allows only below the count; presentNode ends a collection only after isSequenceEnd or isMappingEnd read its end. So position is below events.count here.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Present.Writer.swift isFold arithmetic",
-    "digest": "0d8671b9a7cf9102-8cd3609e6cc41c2f",
+    "digest": "0d8671b9a7cf9102-f557b910832c80cb",
     "claim": "safe",
     "reason": "Neither side is negative: init makes width from a UInt with Int(clamping:), and column starts at 0, is set to 0 by breakLine and else only grows by 1 in put. The difference of two numbers from 0 to Int.max fits.",
     "writer": 10023
   },
   {
     "place": "Sources/YAML/YAML.Representation.Graph.swift node call",
-    "digest": "d9f3e5a69a4785b4-4559bec19db298f9",
+    "digest": "8877638612e2e6eb-688936b254eae0e5",
     "claim": "safe",
     "reason": "Graph.init refuses a root and a child that isValid(in: nodes) does not hold, and allocates one place in storage for each of nodes. The callers in this package hand over the root or a child read from the same graph; the public subscript tests identifier against storage.count first.",
     "writer": 10023
