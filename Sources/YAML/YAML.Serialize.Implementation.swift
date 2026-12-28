@@ -10,18 +10,11 @@ extension YAML.Serialize {
         private let options: Options
         private var shared: Set<Identifier> = []
         private var anchors: [Identifier: YAML.Serialization.Anchor] = [:]
-        private var output: [YAML.Serialization.Event]
 
-        init(
-            graph: YAML.Representation.Graph,
-            output: [YAML.Serialization.Event],
-            limits: YAML.Limits,
-            options: Options
-        ) {
+        init(graph: YAML.Representation.Graph, limits: YAML.Limits, options: Options) {
             self.graph = graph
             self.limits = limits
             self.options = options
-            self.output = output
         }
     }
 }
@@ -31,10 +24,9 @@ extension YAML.Serialize.Implementation {
 
     static let mark = YAML.Parse.Implementation.Cursor(.utf8).mark
 
-    consuming func serialize() throws(YAML.Serialize.Error) -> [YAML.Serialization.Event] {
+    consuming func serialize(into output: inout [YAML.Serialization.Event]) throws(YAML.Serialize.Error) {
         findShared()
-        try serialize(graph.root, depth: 0, isKey: false)
-        return output
+        try serialize(graph.root, depth: 0, isKey: false, into: &output)
     }
 
     private mutating func findShared() {
@@ -63,7 +55,8 @@ extension YAML.Serialize.Implementation {
     private mutating func serialize(
         _ identifier: Identifier,
         depth: UInt,
-        isKey: Bool
+        isKey: Bool,
+        into output: inout [YAML.Serialization.Event]
     ) throws(YAML.Serialize.Error) {
         if let anchor = anchors[identifier] {
             output.append(.alias(anchor, Self.mark))
@@ -83,15 +76,15 @@ extension YAML.Serialize.Implementation {
         case .sequence(let children):
             let tag: YAML.Tag = node.tag == .sequence ? .nonSpecific : node.tag
             output.append(.sequenceStart(anchor: anchor, tag: tag, style: style, mark: Self.mark))
-            for child in children { try serialize(child, depth: deeper(depth), isKey: false) }
+            for child in children { try serialize(child, depth: deeper(depth), isKey: false, into: &output) }
             output.append(.sequenceEnd(Self.mark))
 
         case .mapping(let entries):
             let tag: YAML.Tag = node.tag == .mapping ? .nonSpecific : node.tag
             output.append(.mappingStart(anchor: anchor, tag: tag, style: style, mark: Self.mark))
             for entry in options.order == .sorted ? sorted(entries) : entries {
-                try serialize(entry.key, depth: deeper(depth), isKey: true)
-                try serialize(entry.value, depth: deeper(depth), isKey: false)
+                try serialize(entry.key, depth: deeper(depth), isKey: true, into: &output)
+                try serialize(entry.value, depth: deeper(depth), isKey: false, into: &output)
             }
             output.append(.mappingEnd(Self.mark))
         }

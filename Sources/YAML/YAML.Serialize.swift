@@ -28,8 +28,8 @@ extension YAML.Serialize {
         var events: [YAML.Serialization.Event] = [.streamStart(mark)]
         for graph in graphs {
             events.append(.documentStart(explicit: events.count > 1, directives: [], mark: mark))
-            let implementation = Implementation(graph: graph, output: consume events, limits: limits, options: options)
-            events = try implementation.serialize()
+            let implementation = Implementation(graph: graph, limits: limits, options: options)
+            try implementation.serialize(into: &events)
             events.append(.documentEnd(explicit: false, mark: mark))
         }
         events.append(.streamEnd(mark))

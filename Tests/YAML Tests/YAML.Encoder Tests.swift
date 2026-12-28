@@ -84,4 +84,10 @@ struct `YAML.Encoder Tests` {
                 == "Refusing threw an error that was not an EncodingError; it is preserved as the underlying error."
         )
     }
+
+    @Test func `many documents are written in one pass over their events`() throws {
+        let count = 100_000
+        let text = try YAML.encode(documents: Array(repeating: 1, count: count))
+        #expect(text.split(separator: "\n").filter { $0 == "--- 1" }.count == count - 1)
+    }
 }
