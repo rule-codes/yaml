@@ -1,0 +1,10 @@
+a: 1
+b: [x, 'y', "z\n\u263A"]
+c: {d: e, ? f : g}
+h: |2-
+    text
+  more
+i: >+
+ folded
+ text
+

@@ -1,0 +1,1 @@
+[0x1F, 0o17, -012, +.inf, -.INF, .nan, 1e3, 1., ~, null, True, !!float 1, !!str 2]
