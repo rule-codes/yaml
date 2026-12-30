@@ -4,7 +4,7 @@ internal import Text
 public import YAML
 
 extension YAML.Source {
-    public struct Location: Swift::Error, Equatable, Hashable, Sendable {
+    public struct Location: Swift::Error, Equatable, Hashable {
         public let line: UInt
         public let column: UInt
 
