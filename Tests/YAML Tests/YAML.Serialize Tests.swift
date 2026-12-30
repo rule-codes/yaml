@@ -88,6 +88,32 @@ struct `YAML.Serialize Tests` {
         #expect(try YAML.Present.text(from: YAML.Serialize.stream(from: [])).isEmpty)
     }
 
+    @Test func `tag that only a handle can write gets one`() throws {
+        let source = "%TAG !e! ta\n%TAG !f! x:b/\n--- [!e!a b, !f!%C3%A9 c, !f!%20 d, !<x:b/e> f]\n"
+        let graph = try Fixture.composed(source)
+        let text = try Fixture.written(graph)
+        #expect(
+            text == "%TAG !1! t\n%TAG !2! x:b/\n---\n- !1!aa b\n- !2!%C3%A9 c\n- !2!%20 d\n- !2!e f\n"
+        )
+        #expect(try Fixture.composed(text) == graph)
+        #expect(try Fixture.composed(Fixture.written(graph, .init(collections: .flow))) == graph)
+    }
+
+    @Test func `prefixes that differ only in composition get a handle each`() throws {
+        let graph = try Fixture.composed("%TAG !e! x\n--- [!e!%C3%A9:a%20 b, !e!e%CC%81:a%20 c]\n")
+        let text = try Fixture.written(graph)
+        #expect(text == "%TAG !1! x%C3%A9:\n%TAG !2! xe%CC%81:\n---\n- !1!a%20 b\n- !2!a%20 c\n")
+        #expect(try Fixture.composed(text) == graph)
+    }
+
+    @Test func `handles are declared anew in each document`() throws {
+        let source = "%TAG !e! ta\n--- !e!a b\n...\n%TAG !e! u\n--- !e!a b\n--- !<x:a> b\n"
+        let graphs = try YAML.Compose.graphs(from: YAML.Parse.events(source))
+        let text = try YAML.Present.text(from: YAML.Serialize.stream(from: graphs))
+        #expect(text == "%TAG !1! t\n--- !1!aa b\n...\n%TAG !1! u\n--- !1!a b\n--- !<x:a> b\n")
+        #expect(try YAML.Compose.graphs(from: YAML.Parse.events(text)) == graphs)
+    }
+
     static let duplicated: Set = ["2JQS", "X38W"]
 
     @Test(arguments: Suite.cases.filter { $0.events != nil && !duplicated.contains($0.id) })

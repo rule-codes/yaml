@@ -1,0 +1,6 @@
+%TAG !e! ta
+%TAG !f! x:b/
+--- [!e!a b, !f!%C3%A9 c, !f!%20 d]
+...
+%TAG !! tag:yaml.org,2002:x
+--- !!%25 b

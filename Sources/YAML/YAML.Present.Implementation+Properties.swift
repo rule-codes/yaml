@@ -59,9 +59,7 @@ extension YAML.Present.Implementation {
             let suffix = text.utf8.dropFirst(best.value.utf8.count)
             return best.key + Self.encoded(suffix, Reader.isTagCharacter)
         }
-        guard Reader.isTag(text), Self.scalars(text).allSatisfy(Reader.isURI) else {
-            throw .invalidTag(tag)
-        }
+        guard Reader.isVerbatim(text) else { throw .invalidTag(tag) }
         return "!<" + text + ">"
     }
 

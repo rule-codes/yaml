@@ -136,6 +136,10 @@ extension YAML.Parse.Implementation {
         return scheme.allSatisfy { isWord($0) || $0 == "+" || $0 == "." }
     }
 
+    static func isVerbatim(_ text: String) -> Bool {
+        isTag(text) && text.utf8.allSatisfy { isURI(Unicode.Scalar($0)) }
+    }
+
     static func digit(_ scalar: Unicode.Scalar) -> UInt8? {
         let value = scalar.value
         return value >= 0x30 && value <= 0x39 ? UInt8(value - 0x30) : nil

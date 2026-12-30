@@ -37,3 +37,13 @@ extension YAML.Serialization {
 }
 
 extension YAML.Serialization.Event: Swift.Hashable {}
+
+extension YAML.Serialization.Event {
+    var tag: YAML.Tag? {
+        switch self {
+        case .scalar(_, _, let tag, _, _), .sequenceStart(_, let tag, _, _), .mappingStart(_, let tag, _, _): tag
+
+        case .streamStart, .streamEnd, .documentStart, .documentEnd, .sequenceEnd, .mappingEnd, .alias: nil
+        }
+    }
+}

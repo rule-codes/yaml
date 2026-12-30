@@ -58,4 +58,15 @@ extension YAML.Tag {
         case .local(let text), .global(let text): text
         }
     }
+
+    var prefix: String? {
+        guard case .global(let text) = self, text.utf8.first != UInt8(ascii: "!"),
+            !text.utf8.starts(with: Self.repository.utf8), !YAML.Parse.Implementation.isVerbatim(text)
+        else { return nil }
+        let octets = text.utf8.dropLast()
+        if let end = octets.lastIndex(where: { $0 == UInt8(ascii: ":") || $0 == UInt8(ascii: "/") }) {
+            return String(text[...end])
+        }
+        return text.utf8.dropFirst().firstIndex { !UTF8.isContinuation($0) }.map { String(text[..<$0]) }
+    }
 }
