@@ -16,6 +16,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/lexer", branch: "main"),
         .package(url: "https://github.com/rule-codes/text", branch: "main"),
+        .package(url: "https://github.com/rule-codes/memory", branch: "main"),
     ],
     targets: [
         .target(
@@ -25,14 +26,14 @@ let package = Package(
                 .product(name: "Lexer", package: "lexer"),
                 .product(name: "Text", package: "text"),
             ],
-            path: "Support",
-            swiftSettings: [.enableExperimentalFeature("Extern")]
+            path: "Support"
         )
     ] + names.map { name in
         .executableTarget(
             name: name,
             dependencies: [
                 "Fuzz Support",
+                .product(name: "Memory Peak Test Support", package: "memory"),
                 .product(name: "YAML", package: "yaml"),
                 .product(name: "Byte", package: "byte"),
             ],

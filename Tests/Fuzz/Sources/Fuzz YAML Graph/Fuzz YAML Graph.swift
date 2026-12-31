@@ -1,5 +1,6 @@
 import Byte
 import Fuzz_Support
+import Memory_Peak_Test_Support
 import YAML
 
 /// Reads the documents of a stream as graphs, within a fixed multiple of the input's size in memory. What was read is
@@ -11,7 +12,7 @@ public func fuzz(_ data: UnsafePointer<UInt8>?, _ size: Int) -> CInt {
     do throws(YAML.Parse.Error) { stream = try YAML.Parse.events(bytes) } catch { return 0 }
     let graphs: [YAML.Representation.Graph]
     do throws(YAML.Compose.Error) {
-        graphs = try Memory.within(16_384 + bytes.count * 1_024) { () throws(YAML.Compose.Error) in
+        graphs = try Memory.Peak.within(Cardinal(UInt(16_384 + bytes.count * 1_024))) { () throws(YAML.Compose.Error) in
             try YAML.Compose.graphs(from: stream)
         }
     } catch {

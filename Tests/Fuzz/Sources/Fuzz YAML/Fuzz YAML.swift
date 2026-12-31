@@ -1,5 +1,6 @@
 import Byte
 import Fuzz_Support
+import Memory_Peak_Test_Support
 import YAML
 
 /// Reads a stream as events, within a fixed multiple of the input's size in memory, and one document at a time, which
@@ -12,7 +13,7 @@ public func fuzz(_ data: UnsafePointer<UInt8>?, _ size: Int) -> CInt {
     var whole: YAML.Serialization.Stream?
     var error: YAML.Parse.Error?
     do throws(YAML.Parse.Error) {
-        whole = try Memory.within(limit) { () throws(YAML.Parse.Error) in try YAML.Parse.events(bytes) }
+        whole = try Memory.Peak.within(Cardinal(UInt(limit))) { () throws(YAML.Parse.Error) in try YAML.Parse.events(bytes) }
     } catch let failure {
         error = failure
     }
